@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}周期报告 - AI技术情报系统{% endblock %}
+{% block content %}
+<h2 style="margin-bottom:1rem">周期报告</h2>
+
+<div class="tabs">
+  <a href="?type=monthly" class="{% if period_type == 'monthly' %}active{% endif %}">月报</a>
+  <a href="?type=quarterly" class="{% if period_type == 'quarterly' %}active{% endif %}">季报</a>
+  <a href="?type=semi_annual" class="{% if period_type == 'semi_annual' %}active{% endif %}">半年报</a>
+  <a href="?type=annual" class="{% if period_type == 'annual' %}active{% endif %}">年报</a>
+</div>
+
+<!-- 手动生成 -->
+<div class="card" style="margin-bottom:1rem">
+  <div style="display:flex;gap:0.5rem;align-items:center">
+    <button class="btn btn-primary btn-sm" onclick="generateReport()">手动生成{{ period_type }}报告</button>
+    <span style="font-size:0.8rem;color:var(--gray-600)">将自动分析当前周期内的高价值信息</span>
+  </div>
+</div>
+
+{% for report in reports %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:start">
+    <div>
+      <h3>
+        {{ report.start_date.strftime('%Y-%m-%d') }} ~ {{ report.end_date.strftime('%Y-%m-%d') }}
+      </h3>
+      <p style="font-size:0.8rem;color:var(--gray-600)">
+        生成于 {{ report.created_at.strftime('%Y-%m-%d %H:%M') }}
+      </p>
+    </div>
+    <div>
+      <a href="/exports/{{ report.id }}?format=md" class="btn btn-sm">导出MD</a>
+      <a href="/exports/{{ report.id }}?format=pdf" class="btn btn-sm">导出PDF</a>
+    </div>
+  </div>
+  {% if report.content %}
+  <div style="margin-top:0.75rem;font-size:0.9rem;max-height:300px;overflow-y:auto;white-space:pre-wrap">
+    {{ report.content[:500] }}{% if report.content|length > 500 %}...{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% if not reports %}
+<div class="card" style="text-align:center;padding:2rem">
+  <p style="color:var(--gray-600)">暂无{{ period_type }}报告</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function generateReport() {
+  fetch('/reports/generate?type={{ period_type }}', {method:'POST'})
+    .then(r=>r.json()).then(d=>{alert(d.ok?'报告生成中，请稍后刷新':'生成失败');location.reload()});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,890 @@
+{% extends "base.html" %}
+{% block title %}能力评估 - AI技术情报系统{% endblock %}
+{% block content %}
+<div x-data="careerApp()" x-init="init()">
+  <h2 style="margin-bottom:1rem">能力评估与职业发展</h2>
+
+  <div class="tabs">
+    <a href="#" :class="{active: tab==='skills'}" @click.prevent="tab='skills'">技能画像</a>
+    <a href="#" :class="{active: tab==='coretech'}" @click.prevent="tab='coretech'; loadCoreTechs()">市场技术</a>
+    <a href="#" :class="{active: tab==='assess'}" @click.prevent="tab='assess'; loadAssessOptions()">能力评估</a>
+    <a href="#" :class="{active: tab==='salary'}" @click.prevent="tab='salary'">薪资估算</a>
+    <a href="#" :class="{active: tab==='simulate'}" @click.prevent="tab='simulate'; loadSimulateSkills()">薪资模拟</a>
+    <a href="#" :class="{active: tab==='learning'}" @click.prevent="tab='learning'">学习路径</a>
+    <a href="#" :class="{active: tab==='interview'}" @click.prevent="tab='interview'">面试准备</a>
+  </div>
+
+  <!-- ========== 技能画像 ========== -->
+  <div x-show="tab==='skills'">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+      <div class="card">
+        <h3>技能雷达图</h3>
+        <canvas id="skillRadar" height="200"></canvas>
+      </div>
+      <div class="card">
+        <h3>手动添加技能</h3>
+        <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:0.75rem">
+          <input type="text" x-model="newSkill.name" placeholder="技术名称（如 LangChain）" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:0.9rem">
+          <div style="display:flex;gap:0.5rem">
+            <select x-model="newSkill.category" style="flex:1;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:0.9rem">
+              <option value="">-- 选择分类 --</option>
+              <option value="LLM基础">LLM基础</option>
+              <option value="RAG">RAG</option>
+              <option value="Agent">Agent</option>
+              <option value="评估">评估</option>
+              <option value="前沿">前沿</option>
+              <option value="工程">工程</option>
+              <option value="应用">应用</option>
+              <option value="其他">其他</option>
+            </select>
+            <select x-model="newSkill.proficiency" style="flex:1;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:0.9rem">
+              <option value="1">1-入门</option>
+              <option value="2">2-了解</option>
+              <option value="3">3-掌握</option>
+              <option value="4">4-熟练</option>
+              <option value="5">5-精通</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" @click="addSkill()" :disabled="!newSkill.name || addSkillLoading">
+            <span x-text="addSkillLoading ? '添加中...' : '添加技能'"></span>
+          </button>
+          <p x-show="addSkillError" style="color:#ef4444;font-size:0.8rem;margin:0" x-text="addSkillError"></p>
+        </div>
+        <h3>技能列表</h3>
+        <template x-for="skill in skills" :key="skill.id">
+          <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--gray-100);align-items:center">
+            <span x-text="skill.name + ' ' + (skill.category || '')" style="font-size:0.9rem">
+            </span>
+            <span style="display:flex;align-items:center;gap:6px">
+              <template x-if="skill.is_verified"><span class="badge badge-green" style="font-size:0.7rem">已验证</span></template>
+              <template x-for="i in 5">
+                <span :style="i <= skill.proficiency ? 'color:var(--primary)' : 'color:var(--gray-300)'">&#9679;</span>
+              </template>
+              <button @click="deleteSkill(skill.id, skill.name)" title="删除技能"
+                style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:1rem;padding:0 2px;line-height:1"
+                x-text="'✗'"></button>
+            </span>
+          </div>
+        </template>
+        <p x-show="skills.length === 0" style="color:var(--gray-600);font-size:0.9rem">暂无技能数据。可通过上方输入框手动添加，或切换到“能力评估”页进行测试。</p>
+      </div>
+    </div>
+  
+    <!-- 岗位匹配度仪表盘 -->
+    <div class="card" style="margin-top:1rem">
+      <h3>岗位匹配度分析</h3>
+      <div x-show="jobMatchLoading" style="text-align:center;padding:1rem;color:var(--gray-600)">加载中...</div>
+      <div x-show="!jobMatchLoading && jobMatch" style="margin-top:0.75rem">
+        <template x-if="jobMatch">
+          <div>
+            <div x-show="jobMatch.message" style="padding:0.75rem;background:#fef3c7;border-radius:6px;margin-bottom:1rem">
+              <p style="margin:0;font-size:0.85rem;color:#92400e" x-text="jobMatch.message"></p>
+            </div>
+            <div x-show="!jobMatch.message">
+              <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem">
+                <div style="width:100px;height:100px;border-radius:50%;border:8px solid var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;color:var(--primary)" x-text="jobMatch.match_pct + '%'">
+                </div>
+                <div>
+                  <p style="font-size:0.9rem;margin:0"><strong>整体匹配度</strong>：你的技能画像与AI岗位需求的匹配程度</p>
+                  <p style="font-size:0.8rem;color:var(--gray-600);margin:4px 0 0" x-text="jobMatch.total_jds > 0 ? ('分析了 ' + jobMatch.total_jds + ' 个相关岗位') : ''"></p>
+                  <p x-show="jobMatch.data_source" style="font-size:0.75rem;margin:2px 0 0" :style="jobMatch.verified_by_web ? 'color:#16a34a' : 'color:#d97706'" x-text="(jobMatch.verified_by_web ? '✓ ' : '⚠ ') + '数据来源: ' + jobMatch.data_source"></p>
+                </div>
+              </div>
+              <div x-show="jobMatch.strengths && jobMatch.strengths.length" style="margin-bottom:0.5rem">
+                <strong style="font-size:0.85rem;color:#16a34a">✓ 强项技能：</strong>
+                <template x-for="s in jobMatch.strengths" :key="s">
+                  <span class="badge badge-green" style="margin:2px" x-text="s"></span>
+                </template>
+              </div>
+              <div x-show="jobMatch.gaps && jobMatch.gaps.length" style="margin-bottom:0.5rem">
+                <strong style="font-size:0.85rem;color:#ef4444">✗ 缺失技能Top5：</strong>
+                <template x-for="g in jobMatch.gaps" :key="g.name">
+                  <span class="badge badge-red" style="margin:2px" x-text="typeof g === 'object' ? g.name + ' (' + g.frequency + ')' : g"></span>
+                </template>
+              </div>
+              <p x-show="jobMatch.analysis" style="font-size:0.85rem;color:var(--gray-600);padding:0.5rem;background:var(--gray-50);border-radius:6px;margin:0" x-text="jobMatch.analysis"></p>
+            </div>
+          </div>
+        </template>
+      </div>
+      <button class="btn btn-sm" style="margin-top:0.5rem" @click="loadJobMatch()" :disabled="jobMatchLoading">分析岗位匹配度</button>
+    </div>
+  </div>
+
+  <!-- ========== 市场核心技术（含趋势指示器）========== -->
+  <div x-show="tab==='coretech'">
+    <div class="card">
+      <h3>当前AI市场核心主流技术</h3>
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:1rem">以下为当前AI行业招聘市场高频需求技术，点击"评估"可测试你的掌握水平</p>
+      <template x-for="cat in techCategories" :key="cat.name">
+        <div style="margin-bottom:1rem">
+          <h4 style="color:var(--primary);margin-bottom:0.5rem" x-text="cat.name"></h4>
+          <template x-for="tech in cat.items" :key="tech.name">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--gray-100)">
+              <div>
+                <strong x-text="tech.name"></strong>
+                <span class="badge" :class="{'badge-red': tech.demand==='高', 'badge-blue': tech.demand==='中', 'badge-gray': tech.demand==='低'}" x-text="'需求:' + tech.demand"></span>
+                <span x-show="tech.tier" class="badge" :style="{marginLeft:'3px',background:tech.tier===1?'#dcfce7':tech.tier===2?'#dbeafe':tech.tier===3?'#f3e8ff':'#fff7ed',color:tech.tier===1?'#16a34a':tech.tier===2?'#2563eb':tech.tier===3?'#9333ea':'#ea580c'}"
+                  x-text="tech.tier_name || (tech.tier===1?'L1必会':tech.tier===2?'L2薪资增长':tech.tier===3?'L3拓展':'L4热门新')"></span>
+                <!-- 趋势指示器 -->
+                <span style="font-size:0.8rem;margin-left:4px"
+                  :title="techTrends[tech.name] === 'rising' ? '上升趋势' : techTrends[tech.name] === 'falling' ? '下降趋势' : techTrends[tech.name] === 'new' ? '新兴技术' : '稳定'"
+                  x-text="techTrends[tech.name] === 'rising' ? '↑' : techTrends[tech.name] === 'falling' ? '↓' : techTrends[tech.name] === 'new' ? '★' : '→'"
+                  :style="techTrends[tech.name] === 'rising' ? 'color:#16a34a;font-weight:700' : techTrends[tech.name] === 'falling' ? 'color:#dc2626' : techTrends[tech.name] === 'new' ? 'color:#f59e0b' : 'color:var(--gray-400)'">
+                </span>
+                <p style="font-size:0.8rem;color:var(--gray-600);margin-top:2px" x-text="tech.description"></p>
+              </div>
+              <div style="display:flex;gap:0.5rem;align-items:center;flex-shrink:0">
+                <template x-if="tech.user_has">
+                  <span style="font-size:0.85rem">
+                    <template x-for="i in 5">
+                      <span :style="i <= tech.user_proficiency ? 'color:var(--primary)' : 'color:var(--gray-300)'">&#9679;</span>
+                    </template>
+                  </span>
+                </template>
+                <template x-if="!tech.user_has">
+                  <span class="badge badge-gray">未评估</span>
+                </template>
+                <button class="btn btn-sm btn-primary" @click="startAssessment(tech.name)">评估</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ========== 能力评估（含分类筛选器）========== -->
+  <div x-show="tab==='assess'">
+    <div class="card" x-show="!assessQuestions && !assessResult">
+      <h3>技能能力评估测试</h3>
+      <p style="color:var(--gray-600);margin-bottom:1rem">选择一项技术进行测试，系统会生成5道评估题来判断你的掌握水平，并与市场需求对比给出评价。</p>
+
+      <!-- 分类筛选器 -->
+      <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.75rem">
+        <select x-model="assessCategory" @change="filterByCategory()" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px">
+          <option value="">全部分类</option>
+          <template x-for="cat in assessCategories" :key="cat">
+            <option :value="cat" x-text="cat"></option>
+          </template>
+        </select>
+        <select x-model="assessTechName" x-show="filteredTechs.length > 0" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;flex:1">
+          <option value="">-- 选择技术 --</option>
+          <template x-for="t in filteredTechs" :key="t.name">
+            <option :value="t.name" x-text="t.name + ' (需求:' + t.demand + ')'"></option>
+          </template>
+        </select>
+      </div>
+
+      <!-- 手动输入 -->
+      <div style="display:flex;gap:0.5rem;align-items:center">
+        <input x-model="assessTechName" placeholder="或直接输入技术名称" style="flex:1;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px">
+        <button class="btn btn-primary" @click="startAssessment(assessTechName)" :disabled="!assessTechName || assessLoading">
+          <span x-text="assessLoading ? '生成中...' : '开始评估'"></span>
+        </button>
+      </div>
+
+      <!-- 按分类分组的快速选择 -->
+      <div style="margin-top:0.75rem">
+        <template x-for="cat in assessCategories" :key="cat">
+          <div style="margin-bottom:0.5rem">
+            <span style="font-size:0.8rem;color:var(--gray-500);display:block;margin-bottom:2px" x-text="cat"></span>
+            <template x-for="t in getTechsByCategory(cat)" :key="t.name">
+              <button class="btn btn-sm" style="margin:2px;font-size:0.8rem" @click="assessTechName=t.name; startAssessment(t.name)" x-text="t.name"></button>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 答题界面 -->
+    <div class="card" x-show="assessQuestions && !assessResult">
+      <h3 x-text="'评估：' + assessTechName"></h3>
+      <template x-for="(q, idx) in assessQuestions" :key="q.id">
+        <div style="margin-bottom:1rem;padding:0.75rem;background:var(--gray-50);border-radius:8px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
+            <strong x-text="'第' + (idx+1) + '题 (' + q.difficulty + ')'"></strong>
+          </div>
+          <p style="margin-bottom:0.5rem" x-text="q.question"></p>
+          <template x-for="(opt, oi) in q.options" :key="oi">
+            <label style="display:block;padding:4px 8px;cursor:pointer;border-radius:4px;margin:2px 0"
+                   :style="userAnswers[q.id] === opt[0] ? 'background:#dbeafe' : ''"
+                   @click="userAnswers[q.id] = opt[0]">
+              <span x-text="opt" style="font-size:0.9rem"></span>
+            </label>
+          </template>
+        </div>
+      </template>
+      <button class="btn btn-primary" @click="submitAssessment()" :disabled="assessSubmitting">
+        <span x-text="assessSubmitting ? '评估中...' : '提交答案'"></span>
+      </button>
+    </div>
+
+    <!-- 评估结果 -->
+    <div x-show="assessResult">
+      <div class="card" :style="'border-left:4px solid ' + (assessResult.eval_color==='green'?'#22c55e':assessResult.eval_color==='blue'?'#3b82f6':'#ef4444')">
+        <h3 x-text="assessResult.eval_icon + ' ' + assessResult.tech_name + ' - ' + assessResult.market_eval"></h3>
+        <div class="stats-grid" style="margin-top:0.75rem">
+          <div class="stat-card"><div class="value" x-text="assessResult.score + '/' + assessResult.total"></div><div class="label">得分</div></div>
+          <div class="stat-card"><div class="value" x-text="assessResult.level"></div><div class="label">掌握水平</div></div>
+          <div class="stat-card"><div class="value" x-text="assessResult.market_demand"></div><div class="label">市场需求</div></div>
+          <div class="stat-card"><div class="value" :style="'color:' + (assessResult.eval_color==='green'?'#22c55e':assessResult.eval_color==='blue'?'#3b82f6':'#ef4444')" x-text="assessResult.market_eval"></div><div class="label">市场对比</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>答题详情</h3>
+        <template x-for="d in assessResult.details" :key="d.id">
+          <div style="padding:8px 0;border-bottom:1px solid var(--gray-100)">
+            <div style="display:flex;gap:0.5rem;align-items:center">
+              <span :style="d.correct ? 'color:#22c55e' : 'color:#ef4444'" x-text="d.correct ? '✅' : '❌'"></span>
+              <span style="font-size:0.85rem" x-text="'(' + d.difficulty + ') ' + d.question"></span>
+            </div>
+            <p x-show="!d.correct" style="font-size:0.8rem;color:var(--gray-600);margin-top:4px" x-text="'你的答案: ' + d.user_answer + ' | 正确: ' + d.correct_answer + ' | ' + d.explanation"></p>
+          </div>
+        </template>
+      </div>
+      <div class="card" x-show="assessResult.learning_path">
+        <h3>学习路径推荐</h3>
+        <template x-if="assessResult.learning_path">
+          <div>
+            <p style="margin-bottom:0.5rem">
+              <span x-text="'当前: ' + assessResult.learning_path.current_level"></span> →
+              <span x-text="'目标: ' + assessResult.learning_path.target_level"></span>
+              <span class="badge badge-blue" x-text="'预估' + (assessResult.learning_path.estimated_weeks || '?') + '周'"></span>
+            </p>
+            <template x-for="(step, si) in (assessResult.learning_path.learning_steps || [])" :key="si">
+              <div style="padding:8px 0;border-bottom:1px solid var(--gray-100)">
+                <strong x-text="'阶段' + (si+1) + ': ' + step.phase"></strong>
+                <span class="badge badge-gray" x-text="step.duration"></span>
+                <ul style="margin:4px 0 4px 1rem;font-size:0.85rem">
+                  <template x-for="task in (step.tasks || [])"><li x-text="task"></li></template>
+                </ul>
+                <p x-show="step.resources && step.resources.length" style="font-size:0.8rem;color:var(--gray-600)">
+                  <template x-for="(r, ri) in (step.resources || [])"><span x-text="r + (ri < step.resources.length-1 ? ' | ' : '')"></span></template>
+                </p>
+              </div>
+            </template>
+            <div x-show="assessResult.learning_path.roi" style="margin-top:0.75rem;padding:0.5rem;background:#f0fdf4;border-radius:6px">
+              <h4>学习ROI分析</h4>
+              <p style="font-size:0.85rem">
+                ROI: <strong x-text="assessResult.learning_path.roi?.roi"></strong> ·
+                预估 <span x-text="assessResult.learning_path.roi?.estimated_days"></span> 天 ·
+                组合加成: <span x-text="assessResult.learning_path.roi?.combo_bonus"></span>x
+              </p>
+            </div>
+          </div>
+        </template>
+      </div>
+      <button class="btn" @click="assessResult=null; assessQuestions=null; tab='assess'">返回重新评估</button>
+    </div>
+  </div>
+
+  <!-- ========== 薪资估算 ========== -->
+  <div x-show="tab==='salary'">
+    <div class="card">
+      <h3>薪资估算</h3>
+      <div id="salaryResult" style="margin-top:0.75rem">
+        <p style="color:var(--gray-600)">点击按钮获取薪资估算</p>
+      </div>
+      <button class="btn btn-primary btn-sm" style="margin-top:0.75rem" onclick="loadSalary()">估算薪资</button>
+    </div>
+  </div>
+
+  <!-- ========== 薪资模拟器 ========== -->
+  <div x-show="tab==='simulate'">
+    <div class="card">
+      <h3>技能组合薪资模拟器</h3>
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:1rem">勾选你掌握的技能，系统会拉取实际招聘信息评估薪资区间，并推荐高薪增益技术。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:1rem">
+        <template x-for="s in simulateSkills" :key="s.name">
+          <label style="display:inline-flex;align-items:center;gap:3px;padding:4px 10px;border:1px solid var(--gray-200);border-radius:20px;cursor:pointer;font-size:0.8rem"
+                 :style="s.checked ? 'background:var(--primary);color:white;border-color:var(--primary)' : ''">
+            <input type="checkbox" x-model="s.checked" style="display:none" @change="updateSimulate()">
+            <span x-text="s.name"></span>
+          </label>
+        </template>
+      </div>
+      <button class="btn btn-primary" @click="runSimulate()" :disabled="simulateLoading || getCheckedSkills().length === 0">
+        <span x-text="simulateLoading ? '🔍 搜索招聘信息并计算中...' : '💰 计算薪资 (' + getCheckedSkills().length + '项技能)'"></span>
+      </button>
+    </div>
+    <div class="card" x-show="simulateResult" x-transition>
+      <h3>模拟结果</h3>
+      <template x-if="simulateResult">
+        <div>
+          <template x-if="simulateResult.error">
+            <div style="padding:1rem;background:#fef2f2;border-radius:8px;border:1px solid #fecaca">
+              <p style="color:#ef4444;font-weight:600;margin:0" x-text="simulateResult.error"></p>
+              <p x-show="simulateResult.suggestion" style="color:var(--gray-600);font-size:0.85rem;margin:6px 0 0" x-text="simulateResult.suggestion"></p>
+            </div>
+          </template>
+          <template x-if="!simulateResult.error">
+            <div>
+              <div x-show="simulateResult.level_label" style="background:#eff6ff;padding:6px 12px;border-radius:6px;margin-bottom:0.75rem;font-size:0.85rem">
+                🎯 技能层级覆盖: <strong x-text="simulateResult.level_label"></strong>
+                <span x-show="simulateResult.tier_coverage" style="margin-left:8px;color:var(--gray-600)">
+                  <template x-for="(cnt, tier) in simulateResult.tier_coverage" :key="tier">
+                    <span class="badge badge-gray" style="margin-left:4px" x-text="tier+': '+cnt+'项'"></span>
+                  </template>
+                </span>
+              </div>
+              <div class="stats-grid" style="margin-bottom:1rem">
+                <div class="stat-card"><div class="value" x-text="simulateResult.conservative"></div><div class="label">保守估计</div></div>
+                <div class="stat-card"><div class="value" x-text="simulateResult.median"></div><div class="label">中位数</div></div>
+                <div class="stat-card"><div class="value" x-text="simulateResult.optimistic"></div><div class="label">乐观估计</div></div>
+                <div class="stat-card"><div class="value" x-text="simulateResult.data_points || simulateResult.matched_jds"></div><div class="label">真实数据点</div></div>
+              </div>
+              <p x-show="simulateResult.data_source" style="font-size:0.75rem;margin:0 0 1rem" :style="simulateResult.verified_by_web ? 'color:#16a34a' : 'color:#d97706'" x-text="(simulateResult.verified_by_web ? '✓ ' : '⚠ ') + '数据来源: ' + simulateResult.data_source"></p>
+              <!-- 匹配的岗位样本 -->
+              <div x-show="simulateResult.job_samples && simulateResult.job_samples.length > 0" style="margin-bottom:1rem">
+                <h4 style="font-size:0.9rem;margin-bottom:0.5rem">匹配岗位样本</h4>
+                <template x-for="(job, ji) in (simulateResult.job_samples || [])" :key="ji">
+                  <div style="padding:6px 0;border-bottom:1px solid var(--gray-100);font-size:0.85rem">
+                    <strong x-text="job.title || '岗位' + (ji+1)"></strong>
+                    <span x-show="job.salary" class="badge badge-blue" style="margin-left:8px" x-text="job.salary"></span>
+                    <p x-show="job.skills && job.skills.length" style="margin:2px 0 0;color:var(--gray-600);font-size:0.8rem" x-text="'技能: ' + job.skills.join(', ')"></p>
+                  </div>
+                </template>
+              </div>
+              <!-- 薪资提升建议 -->
+              <div x-show="simulateResult.suggestions && simulateResult.suggestions.length > 0" style="padding:0.75rem;background:#fef3c7;border-radius:6px">
+                <h4 style="margin-bottom:0.5rem">💡 薪资提升建议</h4>
+                <template x-for="s in simulateResult.suggestions" :key="s.tech">
+                  <p style="font-size:0.85rem;padding:2px 0">
+                    + <strong x-text="s.tech"></strong>：预估薪资提升 <strong style="color:#d97706" x-text="'+' + s.boost + 'k'"></strong>
+                  </p>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ========== 学习路径 ========== -->
+  <div x-show="tab==='learning'">
+    <!-- 层级薪资区间 -->
+    <div class="card">
+      <h3>层级薪资区间</h3>
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:0.75rem">
+        按 L1 / L1+L2 / L1+L2+L3 / L1+L2+L3+L4 层级组合，展示每个水平对应的薪资区间和参考岗位。
+      </p>
+      <button class="btn btn-primary btn-sm" style="margin-bottom:0.75rem" @click="loadTierSalary()" :disabled="tierSalaryLoading">
+        <span x-text="tierSalaryLoading ? '加载中...' : '📊 查看层级薪资'">加载层级薪资</span>
+      </button>
+      <div x-show="currentTierLabel" style="background:#f0fdf4;padding:8px 12px;border-radius:6px;margin-bottom:0.75rem;font-size:0.85rem">
+        🎯 当前技术水平: <strong x-text="currentTierLabel"></strong>
+      </div>
+      <div x-show="tierSalaryLevels.length > 0" style="display:flex;flex-direction:column;gap:0.5rem">
+        <template x-for="(lv, i) in tierSalaryLevels" :key="lv.label">
+          <div style="border:1px solid var(--gray-200);border-radius:8px;padding:12px;position:relative;overflow:hidden"
+               :style="lv.max_tier === (currentTierLabel || '').length ? 'border-color:var(--primary);border-width:2px' : ''">
+            <!-- 层级标签 -->
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+              <div>
+                <span class="badge" style="font-size:0.8rem;padding:3px 10px" 
+                      :style="{background: ['#dbeafe','#f3e8ff','#fff7ed','#fef2f2'][i], color:['#2563eb','#9333ea','#ea580c','#dc2626'][i]}">
+                  <span x-text="lv.label"></span>
+                </span>
+                <span x-show="lv.tier_coverage" class="badge badge-gray" style="margin-left:6px;font-size:0.75rem" x-text="'技能覆盖: '+lv.tier_coverage"></span>
+                <p style="font-size:0.8rem;color:var(--gray-600);margin:4px 0 0" x-text="lv.description"></p>
+              </div>
+              <div style="text-align:right;flex-shrink:0">
+                <div style="font-weight:700;font-size:1.1rem" :style="{color: ['#2563eb','#9333ea','#ea580c','#dc2626'][i]}" x-text="lv.salary_min+' ~ '+lv.salary_max"></div>
+                <div style="font-size:0.78rem;color:var(--gray-500)">累计加成: <span x-text="'+'+lv.cumulative_boost_pct+'%'"></span></div>
+                <div style="font-size:0.75rem;color:#16a34a;font-weight:600" x-text="'你的当前薪资: '+lv.user_current_salary"></div>
+              </div>
+            </div>
+            <!-- 层级分解 -->
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+              <template x-for="tb in (lv.tier_breakdown || [])" :key="tb.tier">
+                <div style="padding:4px 8px;background:var(--gray-50);border-radius:4px;font-size:0.75rem;border:1px solid var(--gray-200)">
+                  <span x-text="tb.tier_name" style="font-weight:600"></span>
+                  <span style="color:var(--gray-500);margin-left:4px" x-text="tb.user_has+'/'+tb.total+'项'"></span>
+                  <span style="color:#16a34a;margin-left:4px" x-text="'+'+tb.user_boost_pct+'%'"></span>
+                </div>
+              </template>
+            </div>
+            <!-- 参考岗位 -->
+            <div style="margin-top:6px;font-size:0.78rem;color:var(--gray-600)">
+              💼 <span x-text="lv.job_titles"></span>
+            </div>
+            <!-- 数据来源标识 -->
+            <div x-show="lv.data_source" style="margin-top:4px;font-size:0.72rem"
+                 :style="lv.verified_by_web ? 'color:#16a34a' : 'color:#d97706'"
+                 x-text="(lv.verified_by_web ? '✓ ' : '⚠ ') + lv.data_source"></div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>推荐学习路径（按性价比排序）</h3>
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:0.5rem">基于市场真实技术，按「薪资提升 × 市场热度 × 不可替代性 / 学习时间」三维平衡计算性价比。</p>
+      <div x-show="skillRoiBase" style="background:#eff6ff;padding:8px 12px;border-radius:6px;margin-bottom:0.75rem;font-size:0.85rem">
+        📍 基础薪资基准: <strong x-text="skillRoiBase"></strong> · 已掌握L1技能后的起薪水平
+      </div>
+      <button class="btn btn-primary btn-sm" style="margin-bottom:0.75rem" @click="loadSkillRoi()" :disabled="learningPathLoading">
+        <span x-text="learningPathLoading ? '加载中...' : '🔍 计算性价比排序'">加载推荐</span>
+      </button>
+      <div id="learningPathResult">
+        <template x-for="(item, idx) in learningPathItems" :key="item.name">
+          <div style="border:1px solid var(--gray-200);border-radius:8px;margin-bottom:0.5rem;overflow:hidden">
+            <!-- 头部 -->
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:pointer;background:var(--gray-50)"
+                 @click="expandedTech === item.name ? expandedTech = null : (expandedTech = item.name, loadTechDetail(item.name))">
+              <div style="flex:1;min-width:0">
+                <strong x-text="'#' + (idx+1) + ' ' + item.name"></strong>
+                <span x-show="item.tier" class="badge" :style="{marginLeft:'6px',background:item.tier===2?'#dbeafe':item.tier===3?'#f3e8ff':'#fff7ed',color:item.tier===2?'#2563eb':item.tier===3?'#9333ea':'#ea580c'}"
+                  x-text="item.tier_name"></span>
+                <span x-show="item.market_demand==='高'" class="badge badge-green" style="margin-left:4px">🔥 高需求</span>
+                <span x-show="item.current_level>0" class="badge badge-gray" style="margin-left:4px" x-text="'当前: '+item.current_level+'/5'"></span>
+                <p style="font-size:0.8rem;color:var(--gray-600);margin:2px 0 0" x-text="item.recommendation"></p>
+                <p style="font-size:0.78rem;color:var(--gray-500);margin:1px 0 0" x-text="item.description"></p>
+              </div>
+              <div style="text-align:right;flex-shrink:0;margin-left:12px">
+                <div style="font-weight:700;color:var(--primary)" x-text="'性价比: ' + item.cost_effectiveness"></div>
+                <div style="font-size:0.8rem;color:#16a34a;font-weight:600" x-text="item.salary_increase"></div>
+                <div style="font-size:0.78rem;color:var(--gray-500)" x-text="item.remaining_hours + '小时 | ' + item.salary_after_learning"></div>
+                <div style="font-size:0.8rem;color:var(--gray-500)" x-text="expandedTech === item.name ? '▲' : '▼'"></div>
+              </div>
+            </div>
+            <!-- 展开详情 -->
+            <div x-show="expandedTech === item.name" x-transition style="padding:12px;border-top:1px solid var(--gray-200)">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+                <div style="padding:8px;background:#f0fdf4;border-radius:6px;text-align:center">
+                  <div style="font-size:0.75rem;color:var(--gray-600)">薪资涨幅</div>
+                  <div style="font-weight:700;color:#16a34a" x-text="item.salary_increase_pct"></div>
+                </div>
+                <div style="padding:8px;background:#eff6ff;border-radius:6px;text-align:center">
+                  <div style="font-size:0.75rem;color:var(--gray-600)">学习时间</div>
+                  <div style="font-weight:700;color:#2563eb" x-text="item.remaining_hours + '小时'"></div>
+                </div>
+                <div style="padding:8px;background:#fef3c7;border-radius:6px;text-align:center">
+                  <div style="font-size:0.75rem;color:var(--gray-600)">不可替代性</div>
+                  <div style="font-weight:700;color:#d97706" x-text="item.irreplaceability + '/10'"></div>
+                </div>
+              </div>
+              <div x-show="techDetailLoading" style="text-align:center;padding:1rem;color:var(--gray-600)">🔍 AI智能体正在联网查询...</div>
+              <template x-if="techDetail && !techDetailLoading">
+                <div>
+                  <p x-show="techDetail.overview" style="font-size:0.9rem;margin-bottom:0.75rem" x-text="techDetail.overview"></p>
+                  <template x-for="(modules, level) in (techDetail.sub_modules || {})" :key="level">
+                    <div style="margin-bottom:0.5rem">
+                      <strong style="font-size:0.85rem;color:var(--primary)" x-text="level === 'basic' ? '📌 必学模块' : level === 'intermediate' ? '📖 进阶模块' : '🚀 高级模块'"></strong>
+                      <div style="margin-top:4px">
+                        <template x-for="mod in modules" :key="mod">
+                          <span style="display:inline-block;margin:3px;padding:4px 10px;background:var(--gray-100);border-radius:12px;font-size:0.8rem;cursor:pointer;border:1px solid var(--gray-200)"
+                                @click.stop="explainTech(mod)" x-text="mod"></span>
+                        </template>
+                      </div>
+                    </div>
+                  </template>
+                  <div x-show="techDetail.resources && techDetail.resources.length" style="margin-top:0.5rem">
+                    <strong style="font-size:0.85rem">📚 学习资源</strong>
+                    <ul style="margin:4px 0 0 1rem;font-size:0.8rem">
+                      <template x-for="r in techDetail.resources" :key="r"><li x-text="r"></li></template>
+                    </ul>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+        <p x-show="learningPathItems.length === 0 && !learningPathLoading" style="color:var(--gray-600)">点击按钮获取学习路径推荐</p>
+      </div>
+    </div>
+
+    <!-- AI智能体解释弹窗 -->
+    <div x-show="techExplainLoading || techExplainResult" x-transition
+         style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;display:flex;align-items:center;justify-content:center"
+         @click.self="techExplainResult=null;techExplainLoading=false">
+      <div style="background:white;border-radius:12px;padding:1.5rem;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <h3 style="margin:0" x-text="techExplainResult ? techExplainResult.term : 'AI智能体联网查询中...'"></h3>
+          <button @click="techExplainResult=null;techExplainLoading=false" style="background:none;border:none;font-size:1.2rem;cursor:pointer">&times;</button>
+        </div>
+        <div x-show="techExplainLoading" style="text-align:center;padding:2rem">
+          <p>🔍 AI智能体正在联网拉取最新资料并生成解释...</p>
+        </div>
+        <template x-if="techExplainResult && !techExplainLoading">
+          <div>
+            <p style="font-size:0.9rem;line-height:1.6" x-text="techExplainResult.explanation"></p>
+            <div x-show="techExplainResult.applications && techExplainResult.applications.length" style="margin-top:1rem">
+              <strong style="font-size:0.85rem">💼 实际应用场景：</strong>
+              <ul style="margin:4px 0 0 1rem;font-size:0.85rem">
+                <template x-for="app in techExplainResult.applications" :key="app"><li x-text="app"></li></template>
+              </ul>
+            </div>
+            <div x-show="techExplainResult.sources && techExplainResult.sources.length" style="margin-top:1rem">
+              <strong style="font-size:0.85rem">🔗 参考来源：</strong>
+              <template x-for="src in techExplainResult.sources" :key="src.url">
+                <a :href="src.url" target="_blank" style="display:block;font-size:0.8rem;color:var(--primary);margin:2px 0" x-text="src.title || src.url"></a>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 面试准备 ========== -->
+  <div x-show="tab==='interview'">
+    <div class="card">
+      <h3>📝 面试准备清单</h3>
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:1rem">选择技术方向，AI智能体为你生成面试高频考点和模拟面试题。</p>
+      <div style="display:flex;gap:0.5rem;margin-bottom:1rem">
+        <select x-model="interviewArea" style="flex:1;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px">
+          <option value="AI工程师">AI工程师</option>
+          <option value="LLM应用开发工程师">LLM应用开发</option>
+          <option value="RAG系统工程师">RAG系统工程师</option>
+          <option value="AI Agent开发">AI Agent开发</option>
+          <option value="模型部署与优化">模型部署与优化</option>
+          <option value="全栈AI开发">全栈AI开发</option>
+        </select>
+        <button class="btn btn-primary" @click="loadInterviewPrep()" :disabled="interviewLoading">
+          <span x-text="interviewLoading ? '生成中...' : '生成面试题'"></span>
+        </button>
+      </div>
+      <div x-show="interviewLoading" style="text-align:center;padding:2rem;color:var(--gray-600)">🤖 AI正在生成面试题库...</div>
+      <template x-if="interviewData && !interviewLoading">
+        <div>
+          <div x-show="interviewData.key_topics && interviewData.key_topics.length" style="margin-bottom:1rem">
+            <h4>🎯 高频考点</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:0.5rem">
+              <template x-for="t in interviewData.key_topics" :key="t">
+                <span class="badge badge-blue" x-text="t"></span>
+              </template>
+            </div>
+          </div>
+          <div x-show="interviewData.questions && interviewData.questions.length">
+            <h4>📝 模拟面试题</h4>
+            <template x-for="(q, qi) in interviewData.questions" :key="qi">
+              <div style="padding:10px;margin:6px 0;background:var(--gray-50);border-radius:8px;border-left:3px solid var(--primary)">
+                <div style="display:flex;justify-content:space-between">
+                  <strong x-text="'Q' + (qi+1) + ': ' + q.question"></strong>
+                  <span class="badge" :class="q.difficulty==='基础'?'badge-green':q.difficulty==='中等'?'badge-blue':'badge-red'" x-text="q.difficulty"></span>
+                </div>
+                <p style="font-size:0.85rem;color:var(--gray-600);margin:6px 0 0">
+                  <strong>💡 提示：</strong><span x-text="q.hint"></span>
+                </p>
+              </div>
+            </template>
+          </div>
+          <div x-show="interviewData.tips" style="margin-top:1rem;padding:0.75rem;background:#f0fdf4;border-radius:6px">
+            <p style="margin:0;font-size:0.9rem"><strong>💼 面试建议：</strong><span x-text="interviewData.tips"></span></p>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function careerApp() {
+  return {
+    tab: 'skills',
+    skills: {{ skills | tojson }},
+    newSkill: { name: '', category: '', proficiency: '3' },
+    addSkillLoading: false,
+    addSkillError: '',
+    coreTechs: [],
+    techCategories: [],
+    techTrends: {},
+    // 评估筛选
+    assessCategory: '',
+    assessCategories: [],
+    allCoreTechs: [],
+    filteredTechs: [],
+    assessTechName: '',
+    assessLoading: false,
+    assessQuestions: null,
+    userAnswers: {},
+    assessResult: null,
+    assessSubmitting: false,
+    // 薪资模拟
+    simulateSkills: [],
+    simulateResult: null,
+    simulateLoading: false,
+    // 岗位匹配
+    jobMatch: null,
+    jobMatchLoading: false,
+    // 学习路径详情
+    techDetail: null,
+    techDetailLoading: false,
+    techExplainLoading: false,
+    techExplainResult: null,
+    learningPathItems: [],
+    learningPathLoading: false,
+    skillRoiBase: '',
+    expandedTech: null,
+    // 层级薪资
+    tierSalaryLevels: [],
+    tierSalaryLoading: false,
+    currentTierLabel: '',
+    tierSummary: {},
+    // 面试准备
+    interviewArea: 'AI工程师',
+    interviewLoading: false,
+    interviewData: null,
+
+    init() { this.drawRadar(); },
+
+    drawRadar() {
+      const labels = {{ skill_labels | tojson }};
+      const values = {{ skill_values | tojson }};
+      if (labels.length > 0) {
+        const ctx = document.getElementById('skillRadar').getContext('2d');
+        new Chart(ctx, {
+          type: 'radar',
+          data: { labels, datasets: [{ label: '熟练度', data: values, borderColor: '#3b82f6', backgroundColor: '#3b82f620', pointBackgroundColor: '#3b82f6' }] },
+          options: { responsive: true, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1 } } } }
+        });
+      }
+    },
+
+    async addSkill() {
+      if (!this.newSkill.name) return;
+      this.addSkillLoading = true;
+      this.addSkillError = '';
+      try {
+        const payload = {
+          name: this.newSkill.name,
+          category: this.newSkill.category || null,
+          proficiency: parseInt(this.newSkill.proficiency)
+        };
+        const res = await fetch('/career/skills/add', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (data.ok) {
+          this.skills.push({id: data.skill_id, name: this.newSkill.name, category: this.newSkill.category, proficiency: parseInt(this.newSkill.proficiency), is_verified: false});
+          this.newSkill = {name: '', category: '', proficiency: '3'};
+        } else {
+          this.addSkillError = '添加失败，请重试';
+        }
+      } catch(e) {
+        this.addSkillError = '网络错误: ' + e.message;
+      }
+      this.addSkillLoading = false;
+    },
+
+    async deleteSkill(id, name) {
+      if (!confirm(`确认删除技能「${name}」？`)) return;
+      try {
+        const res = await fetch(`/career/skills/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.ok) {
+          this.skills = this.skills.filter(s => s.id !== id);
+        } else {
+          alert('删除失败: ' + (data.error || '未知错误'));
+        }
+      } catch(e) {
+        alert('删除失败: ' + e.message);
+      }
+    },
+
+    async loadCoreTechs() {
+      if (this.coreTechs.length > 0) return;
+      const [techsRes, trendsRes] = await Promise.all([
+        fetch('/career/core-techs'),
+        fetch('/career/core-techs-trends')
+      ]);
+      this.coreTechs = await techsRes.json();
+      this.techTrends = await trendsRes.json();
+      this.allCoreTechs = this.coreTechs;
+      // 按category分组
+      const catMap = {};
+      for (const t of this.coreTechs) {
+        if (!catMap[t.category]) catMap[t.category] = {name: t.category, items: []};
+        catMap[t.category].items.push(t);
+      }
+      this.techCategories = Object.values(catMap);
+    },
+
+    loadAssessOptions() {
+      if (this.assessCategories.length > 0) return;
+      // 使用CORE_TECHNOLOGIES分类（从市场技术tab加载）
+      if (this.allCoreTechs.length === 0) {
+        fetch('/career/core-techs').then(r=>r.json()).then(data => {
+          this.allCoreTechs = data;
+          this._buildAssessCategories();
+        });
+      } else {
+        this._buildAssessCategories();
+      }
+    },
+
+    _buildAssessCategories() {
+      const cats = [...new Set(this.allCoreTechs.map(t => t.category))];
+      this.assessCategories = cats;
+      this.filteredTechs = this.allCoreTechs;
+    },
+
+    filterByCategory() {
+      if (!this.assessCategory) {
+        this.filteredTechs = this.allCoreTechs;
+      } else {
+        this.filteredTechs = this.allCoreTechs.filter(t => t.category === this.assessCategory);
+      }
+      this.assessTechName = '';
+    },
+
+    getTechsByCategory(cat) {
+      return this.allCoreTechs.filter(t => t.category === cat);
+    },
+
+    async startAssessment(techName) {
+      this.tab = 'assess';
+      this.assessTechName = techName;
+      this.assessLoading = true;
+      this.assessQuestions = null;
+      this.assessResult = null;
+      this.userAnswers = {};
+      try {
+        const res = await fetch(`/career/assessment/${encodeURIComponent(techName)}/generate`, {method: 'POST'});
+        const data = await res.json();
+        this.assessQuestions = data.questions || [];
+      } catch(e) { alert('题目生成失败: ' + e); }
+      this.assessLoading = false;
+    },
+
+    async submitAssessment() {
+      this.assessSubmitting = true;
+      const answers = this.assessQuestions.map(q => ({id: q.id, selected: this.userAnswers[q.id] || ''}));
+      try {
+        const res = await fetch(`/career/assessment/${encodeURIComponent(this.assessTechName)}/evaluate`, {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({answers, questions: this.assessQuestions})
+        });
+        this.assessResult = await res.json();
+      } catch(e) { alert('评估失败: ' + e); }
+      this.assessSubmitting = false;
+    },
+
+    async loadSimulateSkills() {
+      if (this.simulateSkills.length > 0) return;
+      if (this.allCoreTechs.length === 0) {
+        const res = await fetch('/career/core-techs');
+        this.allCoreTechs = await res.json();
+      }
+      this.simulateSkills = this.allCoreTechs.map(t => ({name: t.name, checked: false}));
+      // 预选用户已有技能
+      const userSkillNames = new Set(this.skills.map(s => s.name));
+      this.simulateSkills.forEach(s => { if (userSkillNames.has(s.name)) s.checked = true; });
+    },
+
+    getCheckedSkills() {
+      return this.simulateSkills.filter(s => s.checked).map(s => s.name);
+    },
+
+    updateSimulate() { /* 触发响应式更新 */ },
+
+    async runSimulate() {
+      this.simulateLoading = true;
+      this.simulateResult = null;
+      try {
+        const res = await fetch('/career/salary-simulate', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({skills: this.getCheckedSkills()})
+        });
+        this.simulateResult = await res.json();
+      } catch(e) { alert('模拟失败: ' + e); }
+      this.simulateLoading = false;
+    },
+
+    async loadJobMatch() {
+      this.jobMatchLoading = true;
+      this.jobMatch = null;
+      try {
+        const res = await fetch('/career/job-match');
+        this.jobMatch = await res.json();
+      } catch(e) { alert('岗位匹配分析失败: ' + e); }
+      this.jobMatchLoading = false;
+    },
+
+    async loadTechDetail(techName) {
+      this.techDetailLoading = true;
+      this.techDetail = null;
+      this.techExplainResult = null;
+      try {
+        const res = await fetch(`/career/tech-detail/${encodeURIComponent(techName)}`);
+        this.techDetail = await res.json();
+      } catch(e) { alert('获取技术详情失败: ' + e); }
+      this.techDetailLoading = false;
+    },
+
+    async explainTech(term) {
+      this.techExplainLoading = true;
+      this.techExplainResult = null;
+      try {
+        const res = await fetch('/career/tech-explain', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({term: term})
+        });
+        this.techExplainResult = await res.json();
+      } catch(e) { alert('AI解释失败: ' + e); }
+      this.techExplainLoading = false;
+    },
+
+    async loadSkillRoi() {
+      this.learningPathLoading = true;
+      this.learningPathItems = [];
+      this.skillRoiBase = '';
+      try {
+        const res = await fetch('/career/skill-roi');
+        const data = await res.json();
+        this.learningPathItems = data.recommendations || [];
+        this.skillRoiBase = data.base_salary || '';
+      } catch(e) { alert('加载失败: ' + e); }
+      this.learningPathLoading = false;
+    },
+
+    async loadTierSalary() {
+      this.tierSalaryLoading = true;
+      this.tierSalaryLevels = [];
+      this.currentTierLabel = '';
+      this.tierSummary = {};
+      try {
+        const res = await fetch('/career/tier-salary');
+        const data = await res.json();
+        this.tierSalaryLevels = data.salary_levels || [];
+        this.currentTierLabel = data.current_level_label || '';
+        this.tierSummary = data.tier_summary || {};
+      } catch(e) { alert('加载失败: ' + e); }
+      this.tierSalaryLoading = false;
+    },
+
+    async loadLearningPathAlpine() {
+      return this.loadSkillRoi();
+    },
+
+    async loadInterviewPrep() {
+      this.interviewLoading = true;
+      this.interviewData = null;
+      try {
+        const res = await fetch(`/career/interview-prep?tech_area=${encodeURIComponent(this.interviewArea)}`);
+        this.interviewData = await res.json();
+      } catch(e) { alert('生成失败: ' + e); }
+      this.interviewLoading = false;
+    }
+  };
+}
+
+function loadSalary() {
+  fetch('/career/salary').then(r=>r.json()).then(d => {
+    document.getElementById('salaryResult').innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-card"><div class="value">${d.conservative_range || '-'}</div><div class="label">保守区间</div></div>
+        <div class="stat-card"><div class="value">${d.optimistic_range || '-'}</div><div class="label">乐观区间</div></div>
+        <div class="stat-card"><div class="value">${d.matched_jd_count || 0}</div><div class="label">匹配岗位</div></div>
+      </div>`;
+  });
+}
+
+function loadLearningPath() {
+  // legacy - now handled by Alpine
+}
+</script>
+{% endblock %}

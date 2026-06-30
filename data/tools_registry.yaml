@@ -1,0 +1,226 @@
+# MCP/Tools 推荐注册表
+# 工具类型：MCP / CLI / Library / Plugin
+
+tools:
+  # ── MCP Servers ──────────────────────────
+  - name: "filesystem"
+    type: "MCP"
+    description: "文件系统操作MCP Server，支持读写文件、目录管理、文件搜索"
+    use_cases: "本地文件管理、代码库操作、配置文件修改"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["ENGINEERING_OBSERVABILITY"]
+    star_count: 5000
+
+  - name: "github"
+    type: "MCP"
+    description: "GitHub MCP Server，支持仓库管理、Issue/PR操作、代码搜索"
+    use_cases: "代码协作、项目管理、GitHub自动化"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["ENGINEERING_OBSERVABILITY"]
+    star_count: 5000
+
+  - name: "postgres"
+    type: "MCP"
+    description: "PostgreSQL MCP Server，支持数据库查询、表管理、数据分析"
+    use_cases: "数据库操作、SQL查询、数据分析"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["ENGINEERING_OBSERVABILITY"]
+    star_count: 5000
+
+  - name: "puppeteer"
+    type: "MCP"
+    description: "浏览器自动化MCP Server，支持网页截图、表单填写、数据抓取"
+    use_cases: "网页自动化测试、数据采集、UI测试"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["ENGINEERING_EVALUATION"]
+    star_count: 5000
+
+  - name: "brave-search"
+    type: "MCP"
+    description: "Brave搜索MCP Server，支持Web搜索和本地搜索"
+    use_cases: "实时信息检索、事实核查、竞品分析"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["RAG_RECALL_LOW", "RAG_HYBRID_SEARCH"]
+    star_count: 5000
+
+  - name: "tavily"
+    type: "MCP"
+    description: "Tavily AI搜索引擎MCP，专为AI Agent设计的搜索API"
+    use_cases: "Agent搜索工具、RAG数据源、研究助手"
+    github_url: "https://github.com/tavily-ai/tavily-python"
+    doc_url: "https://tavily.com"
+    pain_point_tags: ["RAG_RECALL_LOW", "AGENT_TOOL_CALLING"]
+    star_count: 2000
+
+  - name: "memory"
+    type: "MCP"
+    description: "知识图谱记忆MCP Server，为AI提供持久化记忆能力"
+    use_cases: "Agent长期记忆、知识积累、上下文管理"
+    github_url: "https://github.com/modelcontextprotocol/servers"
+    doc_url: "https://modelcontextprotocol.io"
+    pain_point_tags: ["AGENT_MEMORY"]
+    star_count: 5000
+
+  # ── AI开发框架 ──────────────────────────
+  - name: "langchain"
+    type: "Library"
+    description: "最流行的LLM应用开发框架，提供Chain/Agent/Tool等抽象"
+    use_cases: "RAG应用、Agent开发、LLM编排、工具调用链"
+    github_url: "https://github.com/langchain-ai/langchain"
+    doc_url: "https://python.langchain.com"
+    pain_point_tags: ["RAG_RECALL_LOW", "AGENT_TOOL_CALLING", "AGENT_MULTI_TURN"]
+    star_count: 90000
+
+  - name: "llama-index"
+    type: "Library"
+    description: "专注于数据连接和检索的LLM框架，RAG首选"
+    use_cases: "RAG系统、文档索引、知识库问答、数据连接器"
+    github_url: "https://github.com/run-llama/llama_index"
+    doc_url: "https://docs.llamaindex.ai"
+    pain_point_tags: ["RAG_RECALL_LOW", "RAG_HYBRID_SEARCH", "RAG_RERANKING"]
+    star_count: 35000
+
+  - name: "vllm"
+    type: "Library"
+    description: "高性能LLM推理引擎，支持PagedAttention和连续批处理"
+    use_cases: "模型部署、推理加速、高并发服务"
+    github_url: "https://github.com/vllm-project/vllm"
+    doc_url: "https://docs.vllm.ai"
+    pain_point_tags: ["INFERENCE_LATENCY", "INFERENCE_KV_CACHE"]
+    star_count: 30000
+
+  - name: "ollama"
+    type: "CLI"
+    description: "本地运行大模型的最简方案，一行命令跑模型"
+    use_cases: "本地开发测试、私有化部署、模型评估"
+    github_url: "https://github.com/ollama/ollama"
+    doc_url: "https://ollama.ai"
+    pain_point_tags: ["INFERENCE_LATENCY"]
+    star_count: 85000
+
+  - name: "lmstudio"
+    type: "Plugin"
+    description: "桌面端LLM运行工具，图形界面管理本地模型"
+    use_cases: "本地模型管理、模型对比测试、非技术人员使用"
+    github_url: "https://lmstudio.ai"
+    doc_url: "https://lmstudio.ai/docs"
+    pain_point_tags: ["INFERENCE_LATENCY"]
+    star_count: 0
+
+  # ── 评测工具 ──────────────────────────
+  - name: "lm-eval"
+    type: "CLI"
+    description: "EleutherAI的LLM评测框架，覆盖主流Benchmark"
+    use_cases: "模型评估、性能对比、能力基准测试"
+    github_url: "https://github.com/EleutherAI/lm-evaluation-harness"
+    doc_url: "https://github.com/EleutherAI/lm-evaluation-harness"
+    pain_point_tags: ["ENGINEERING_EVALUATION"]
+    star_count: 7000
+
+  - name: "opencompass"
+    type: "CLI"
+    description: "上海AI Lab的综合评测平台，支持中英文多维度评测"
+    use_cases: "模型综合评测、中文能力评估、多维度对比"
+    github_url: "https://github.com/open-compass/opencompass"
+    doc_url: "https://opencompass.org.cn"
+    pain_point_tags: ["ENGINEERING_EVALUATION"]
+    star_count: 5000
+
+  - name: "ragas"
+    type: "Library"
+    description: "RAG系统评测框架，评估检索质量和生成质量"
+    use_cases: "RAG效果评估、检索质量分析、端到端评测"
+    github_url: "https://github.com/explodinggradients/ragas"
+    doc_url: "https://docs.ragas.io"
+    pain_point_tags: ["RAG_RECALL_LOW", "ENGINEERING_EVALUATION"]
+    star_count: 6000
+
+  # ── 可观测性与调试 ──────────────────────────
+  - name: "langfuse"
+    type: "Library"
+    description: "LLM应用可观测性平台，追踪调用链、评估效果、管理Prompt"
+    use_cases: "LLM调用追踪、Prompt管理、效果评估、成本分析"
+    github_url: "https://github.com/langfuse/langfuse"
+    doc_url: "https://langfuse.com/docs"
+    pain_point_tags: ["ENGINEERING_OBSERVABILITY"]
+    star_count: 5000
+
+  - name: "phoenix"
+    type: "Library"
+    description: "Arize AI的LLM可观测性工具，支持Trace和Eval"
+    use_cases: "LLM追踪、Embedding分析、模型调试"
+    github_url: "https://github.com/Arize-ai/phoenix"
+    doc_url: "https://docs.arize.com/phoenix"
+    pain_point_tags: ["ENGINEERING_OBSERVABILITY"]
+    star_count: 4000
+
+  - name: "promptflow"
+    type: "CLI"
+    description: "微软的Prompt工程工具，可视化编排LLM流程"
+    use_cases: "Prompt开发、流程编排、A/B测试、批量评估"
+    github_url: "https://github.com/microsoft/promptflow"
+    doc_url: "https://microsoft.github.io/promptflow"
+    pain_point_tags: ["ENGINEERING_EVALUATION", "ENGINEERING_AB_TESTING"]
+    star_count: 7000
+
+  # ── 训练与微调 ──────────────────────────
+  - name: "axolotl"
+    type: "CLI"
+    description: "一站式LLM微调工具，支持LoRA/QLoRA/Full等多种方式"
+    use_cases: "模型微调、数据准备、训练管理"
+    github_url: "https://github.com/OpenAccess-AI-Collective/axolotl"
+    doc_url: "https://axolotl-ai-cloud.readthedocs.io"
+    pain_point_tags: ["TRAINING_LORA", "TRAINING_DATA_QUALITY"]
+    star_count: 7000
+
+  - name: "unsloth"
+    type: "Library"
+    description: "极速LLM微调库，比标准实现快2-5倍且省60%显存"
+    use_cases: "高效微调、资源受限环境、快速实验"
+    github_url: "https://github.com/unslothai/unsloth"
+    doc_url: "https://docs.unsloth.ai"
+    pain_point_tags: ["TRAINING_LORA"]
+    star_count: 15000
+
+  # ── 安全与合规 ──────────────────────────
+  - name: "guardrails"
+    type: "Library"
+    description: "LLM输出验证框架，防止幻觉和有害内容"
+    use_cases: "输出验证、内容审核、格式校验、安全防护"
+    github_url: "https://github.com/guardrails-ai/guardrails"
+    doc_url: "https://docs.guardrailsai.com"
+    pain_point_tags: ["SAFETY_HALLUCINATION", "SAFETY_CONTENT_MODERATION"]
+    star_count: 4000
+
+  - name: "garak"
+    type: "CLI"
+    description: "LLM安全扫描工具，自动化检测模型漏洞和风险"
+    use_cases: "安全审计、漏洞扫描、红队测试"
+    github_url: "https://github.com/NVIDIA/garak"
+    doc_url: "https://github.com/NVIDIA/garak"
+    pain_point_tags: ["SAFETY_HALLUCINATION", "SAFETY_DATA_SECURITY"]
+    star_count: 2000
+
+  # ── 向量数据库 ──────────────────────────
+  - name: "chromadb"
+    type: "Library"
+    description: "轻量级向量数据库，适合本地开发和小型部署"
+    use_cases: "RAG向量存储、本地开发、原型验证"
+    github_url: "https://github.com/chroma-core/chroma"
+    doc_url: "https://docs.trychroma.com"
+    pain_point_tags: ["RAG_RECALL_LOW", "RAG_HYBRID_SEARCH"]
+    star_count: 14000
+
+  - name: "milvus"
+    type: "Library"
+    description: "分布式向量数据库，支持大规模向量检索和混合搜索"
+    use_cases: "生产级RAG、大规模向量检索、混合搜索"
+    github_url: "https://github.com/milvus-io/milvus"
+    doc_url: "https://milvus.io/docs"
+    pain_point_tags: ["RAG_RECALL_LOW", "RAG_HYBRID_SEARCH"]
+    star_count: 30000

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}收藏与笔记 - AI技术情报系统{% endblock %}
+{% block content %}
+<h2 style="margin-bottom:1rem">收藏与笔记</h2>
+
+<!-- 标签云 -->
+{% if tag_cloud %}
+<div class="card">
+  <h3>标签</h3>
+  <div class="tag-cloud">
+    <a href="/bookmarks" class="tag {% if not current_tag %}active{% endif %}">全部</a>
+    {% for tag, count in tag_cloud.items() %}
+    <a href="/bookmarks?tag={{ tag }}" class="tag {% if current_tag == tag %}active{% endif %}">
+      {{ tag }} ({{ count }})
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- 收藏列表 -->
+{% for bm in bookmarks %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:start">
+    <div>
+      <h3>
+        <a href="/articles/{{ bm.article_id }}">{{ bm.article.title if bm.article else '文章 #' ~ bm.article_id }}</a>
+      </h3>
+      <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap">
+        {% if bm.tags %}
+          {% for tag in bm.tags.split(',') %}
+          <span class="badge badge-blue">{{ tag.strip() }}</span>
+          {% endfor %}
+        {% endif %}
+        <span style="font-size:0.8rem;color:var(--gray-600)">
+          {{ bm.created_at.strftime('%Y-%m-%d') }}
+        </span>
+      </div>
+      {% if bm.article and bm.article.translated_summary %}
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-top:0.5rem">
+        {{ bm.article.translated_summary[:120] }}...
+      </p>
+      {% elif bm.article and bm.article.summary %}
+      <p style="font-size:0.85rem;color:var(--gray-600);margin-top:0.5rem">
+        {{ bm.article.summary[:120] }}...
+      </p>
+      {% endif %}
+    </div>
+    <div style="display:flex;gap:4px">
+      <a href="/articles/{{ bm.article_id }}" class="btn btn-sm">查看</a>
+      <button class="btn btn-sm" style="color:var(--danger)" onclick="removeBookmark({{ bm.id }})">取消</button>
+    </div>
+  </div>
+
+  <!-- 笔记 -->
+  {% if bm.article and bm.article.notes %}
+  <div style="margin-top:0.5rem;padding:8px 12px;background:var(--gray-50);border-radius:4px">
+    <strong style="font-size:0.8rem;color:var(--gray-600)">笔记：</strong>
+    {% for note in bm.article.notes %}
+    <p style="font-size:0.85rem;margin-top:4px">{{ note.content[:200] }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% if not bookmarks %}
+<div class="card" style="text-align:center;padding:2rem">
+  <p style="color:var(--gray-600)">暂无收藏。在文章详情页点击"收藏"即可添加。</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function removeBookmark(id) {
+  if (!confirm('确定取消收藏？')) return;
+  fetch(`/bookmarks/${id}`, {method:'DELETE'})
+    .then(r=>r.json()).then(()=>location.reload());
+}
+</script>
+{% endblock %}

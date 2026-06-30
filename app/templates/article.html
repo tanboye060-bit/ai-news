@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title[:50] }} - AI技术情报系统{% endblock %}
+
+{% block content %}
+<div x-data="{ feedbackSent: false, showNote: false, noteContent: '' }">
+  <a href="/articles" style="font-size:0.85rem;color:var(--primary);text-decoration:none">&larr; 返回列表</a>
+
+  <!-- 文章标题 -->
+  <h2 style="margin:1rem 0 0.5rem">{{ article.title }}</h2>
+  <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem">
+    <span class="badge badge-blue">{{ article.source }}</span>
+    <span style="font-size:0.8rem;color:var(--gray-600)">
+      采集于 {{ article.collected_at.strftime('%Y-%m-%d %H:%M') if article.collected_at else 'N/A' }}
+    </span>
+    <a href="{{ article.url }}" target="_blank" class="source-link">原文链接 ↗</a>
+  </div>
+
+  <!-- AI精炼摘要 -->
+  {% if article.ai_summary %}
+  <div class="card" style="border-left:3px solid #22c55e">
+    <h3 style="color:#16a34a">🤖 AI精炼摘要</h3>
+    <p style="font-size:0.95rem;line-height:1.6">{{ article.ai_summary }}</p>
+  </div>
+  {% endif %}
+
+  <!-- 原文摘要 -->
+  <div class="card">
+    <h3>原文摘要</h3>
+    {% if article.translated_summary %}
+      <p style="margin-bottom:0.75rem;line-height:1.6">{{ article.translated_summary }}</p>
+      <details>
+        <summary style="cursor:pointer;font-size:0.85rem;color:var(--primary)">查看原文摘要</summary>
+        <p style="margin-top:0.5rem;color:var(--gray-600);font-size:0.9rem;line-height:1.6">{{ article.summary }}</p>
+      </details>
+    {% elif article.summary %}
+      <p style="line-height:1.6">{{ article.summary }}</p>
+    {% else %}
+      <p style="color:var(--gray-600)">暂无摘要</p>
+    {% endif %}
+    {% if not article.ai_summary %}
+    <button class="btn btn-sm btn-primary" style="margin-top:0.75rem" onclick="generateAISummary({{ article.id }})">🤖 生成AI摘要</button>
+    {% endif %}
+  </div>
+
+  <!-- AI分析结果 -->
+  {% if analysis %}
+  <div class="card" style="border-left:3px solid var(--primary)">
+    <h3>AI 分析结果</h3>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.75rem">
+      <div>
+        <strong style="font-size:0.85rem;color:var(--gray-600)">匹配痛点</strong>
+        <p>{{ analysis.matched_pain_points or 'N/A' }}</p>
+      </div>
+      <div>
+        <strong style="font-size:0.85rem;color:var(--gray-600)">成熟度</strong>
+        <p>
+          {% if analysis.maturity_level %}
+            <span class="badge maturity-{{ 'production' if '生产' in analysis.maturity_level else 'demo' if 'Demo' in analysis.maturity_level else 'paper' }}">{{ analysis.maturity_level }}</span>
+          {% else %} N/A {% endif %}
+        </p>
+      </div>
+      <div>
+        <strong style="font-size:0.85rem;color:var(--gray-600)">接入成本</strong>
+        <p>{{ analysis.integration_effort or 'N/A' }}</p>
+      </div>
+      <div>
+        <strong style="font-size:0.85rem;color:var(--gray-600)">相关性</strong>
+        <p>{{ "%.0f%%"|format(analysis.relevance_score * 100) }}</p>
+      </div>
+    </div>
+
+    <div style="margin-top:1rem">
+      <strong style="font-size:0.85rem;color:var(--gray-600)">核心方案</strong>
+      <p>{{ analysis.core_solution or 'N/A' }}</p>
+    </div>
+
+    <div style="margin-top:0.75rem">
+      <strong style="font-size:0.85rem;color:var(--gray-600)">预期收益</strong>
+      <p>{{ analysis.expected_benefit or 'N/A' }}</p>
+    </div>
+
+    <div style="margin-top:0.75rem">
+      <strong style="font-size:0.85rem;color:var(--gray-600)">风险点</strong>
+      <p>{{ analysis.key_risks or 'N/A' }}</p>
+    </div>
+
+    <div style="margin-top:0.75rem">
+      <strong style="font-size:0.85rem;color:var(--gray-600)">下一步建议</strong>
+      <p>{{ analysis.next_step or 'N/A' }}</p>
+    </div>
+
+    {% if analysis.source_links %}
+    <div style="margin-top:0.75rem">
+      <strong style="font-size:0.85rem;color:var(--gray-600)">来源链接</strong>
+      <div>{{ analysis.source_links }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- 反馈按钮 -->
+  <div class="card" x-show="!feedbackSent">
+    <h3>分析结果反馈</h3>
+    <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:0.75rem">AI分析是否准确？</p>
+    <div style="display:flex;gap:0.5rem">
+      <button class="btn btn-sm" style="background:#d1fae5" @click="submitFeedback('accurate')">准确</button>
+      <button class="btn btn-sm" style="background:#fef3c7" @click="submitFeedback('partial')">部分准确</button>
+      <button class="btn btn-sm" style="background:#fee2e2" @click="submitFeedback('inaccurate')">不准确</button>
+    </div>
+    <textarea x-show="feedbackSent" x-model="noteContent" placeholder="补充说明（可选）" rows="2" style="width:100%;margin-top:0.5rem"></textarea>
+  </div>
+  <div class="card" x-show="feedbackSent" style="background:#d1fae5">
+    <p>感谢反馈！</p>
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center;padding:2rem">
+    <p style="color:var(--gray-600)">该文章尚未进行AI分析</p>
+  </div>
+  {% endif %}
+
+  <!-- 收藏与笔记 -->
+  <div class="card">
+    <div style="display:flex;gap:1rem;align-items:center">
+      <button class="btn btn-sm" @click="bookmarkArticle()">收藏文章</button>
+      <button class="btn btn-sm" @click="showNote = !showNote">添加笔记</button>
+    </div>
+    <div x-show="showNote" style="margin-top:0.75rem">
+      <textarea x-model="noteContent" placeholder="输入你的笔记..." rows="3" style="width:100%"></textarea>
+      <button class="btn btn-sm btn-primary" style="margin-top:0.5rem" @click="saveNote()">保存笔记</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function generateAISummary(articleId) {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = '生成中...';
+  try {
+    const res = await fetch(`/articles/${articleId}/ai-summary`, {method: 'POST'});
+    const data = await res.json();
+    if (data.ai_summary) {
+      location.reload();
+    } else {
+      alert(data.error || '生成失败');
+      btn.disabled = false;
+      btn.textContent = '🤖 生成AI摘要';
+    }
+  } catch(e) {
+    alert('生成失败: ' + e);
+    btn.disabled = false;
+    btn.textContent = '🤖 生成AI摘要';
+  }
+}
+
+function submitFeedback(rating) {
+  fetch('/feedback/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({analysis_id: {{ analysis.id if analysis else 0 }}, rating: rating, comment: ''})
+  }).then(r => r.json()).then(() => {
+    document.querySelector('[x-data]').__x.$data.feedbackSent = true;
+  });
+}
+
+function bookmarkArticle() {
+  fetch('/bookmarks/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({article_id: {{ article.id }}, tags: []})
+  }).then(r => r.json()).then(d => alert(d.ok ? '已收藏' : '收藏失败'));
+}
+
+function saveNote() {
+  const content = document.querySelector('[x-data]').__x.$data.noteContent;
+  if (!content) return;
+  fetch('/bookmarks/notes', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({article_id: {{ article.id }}, content: content})
+  }).then(r => r.json()).then(d => {
+    alert(d.ok ? '笔记已保存' : '保存失败');
+    document.querySelector('[x-data]').__x.$data.showNote = false;
+  });
+}
+</script>
+{% endblock %}

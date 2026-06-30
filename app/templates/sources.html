@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}信源管理 - AI技术情报系统{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+  <h2>信源管理</h2>
+  <button class="btn btn-primary" id="collectAllBtn" onclick="collectAll()">
+    ⚡ 立即采集全部
+  </button>
+</div>
+
+<!-- 采集状态面板 -->
+<div class="card" id="statusPanel" style="display:none;margin-bottom:1rem">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <strong id="statusText">准备中...</strong>
+      <p id="statusDetail" style="font-size:0.85rem;color:var(--gray-600);margin-top:0.25rem"></p>
+    </div>
+    <span class="badge" id="statusBadge">运行中</span>
+  </div>
+  <div style="margin-top:0.75rem;background:#e5e7eb;border-radius:6px;height:8px;overflow:hidden">
+    <div id="progressBar" style="height:100%;background:#3b82f6;transition:width 0.5s;width:10%"></div>
+  </div>
+</div>
+
+{% for source in sources %}
+<div class="card" style="display:flex;justify-content:space-between;align-items:center">
+  <div>
+    <h3>{{ source.name }}</h3>
+    <p style="font-size:0.85rem;color:var(--gray-600)">
+      <span class="badge badge-gray">{{ source.source_type }}</span>
+      {{ source.url[:80] }}{% if source.url|length > 80 %}...{% endif %}
+    </p>
+    <p style="font-size:0.8rem;color:var(--gray-600);margin-top:0.25rem">
+      采集频率: {{ source.collect_frequency }} ·
+      上次采集: {{ source.last_collected_at.strftime('%Y-%m-%d %H:%M') if source.last_collected_at else '从未' }}
+    </p>
+  </div>
+  <div style="display:flex;gap:0.5rem;align-items:center">
+    <button class="btn btn-sm" onclick="collectSingle({{ source.id }}, '{{ source.name }}')" title="单独采集此信源">采集</button>
+    {% if source.enabled %}
+      <span class="badge badge-green">已启用</span>
+      <button class="btn btn-sm" onclick="toggleSource({{ source.id }}, false)">禁用</button>
+    {% else %}
+      <span class="badge badge-gray">已禁用</span>
+      <button class="btn btn-sm btn-primary" onclick="toggleSource({{ source.id }}, true)">启用</button>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+{% if not sources %}
+<div class="card" style="text-align:center;padding:2rem">
+  <p style="color:var(--gray-600)">暂无信源。系统启动时会自动初始化默认信源。</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pollTimer = null;
+
+function toggleSource(id, enable) {
+  fetch(`/sources/${id}/toggle?enable=${enable}`, {method: 'POST'})
+    .then(r => r.json()).then(() => location.reload());
+}
+
+function collectAll() {
+  const btn = document.getElementById('collectAllBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 采集启动中...';
+
+  fetch('/sources/collect-now', {method: 'POST'})
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        showStatusPanel();
+        startPolling();
+      } else {
+        alert(data.message || '启动失败');
+        btn.disabled = false;
+        btn.textContent = '⚡ 立即采集全部';
+      }
+    })
+    .catch(err => {
+      alert('请求失败: ' + err);
+      btn.disabled = false;
+      btn.textContent = '⚡ 立即采集全部';
+    });
+}
+
+function collectSingle(id, name) {
+  if (!confirm(`确定要单独采集「${name}」吗？`)) return;
+
+  fetch(`/sources/${id}/collect`, {method: 'POST'})
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        showStatusPanel();
+        startPolling();
+      } else {
+        alert(data.message || '启动失败');
+      }
+    });
+}
+
+function showStatusPanel() {
+  document.getElementById('statusPanel').style.display = 'block';
+  document.getElementById('statusBadge').textContent = '运行中';
+  document.getElementById('statusBadge').className = 'badge badge-blue';
+  document.getElementById('progressBar').style.width = '10%';
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollStatus, 2000);
+  pollStatus(); // 立即查一次
+}
+
+function pollStatus() {
+  fetch('/sources/collect-status')
+    .then(r => r.json())
+    .then(s => {
+      const statusText = document.getElementById('statusText');
+      const statusDetail = document.getElementById('statusDetail');
+      const statusBadge = document.getElementById('statusBadge');
+      const progressBar = document.getElementById('progressBar');
+
+      statusText.textContent = s.progress || '处理中...';
+
+      let detail = '';
+      if (s.collected > 0) detail += `已采集 ${s.collected} 篇 `;
+      if (s.analyzed > 0) detail += `· 已分析 ${s.analyzed} 篇 `;
+      if (s.started_at) detail += `· 开始于 ${new Date(s.started_at).toLocaleTimeString()}`;
+      statusDetail.textContent = detail;
+
+      if (s.running) {
+        statusBadge.textContent = '运行中';
+        statusBadge.className = 'badge badge-blue';
+        // 进度模拟：采集阶段30-60%，分析阶段60-90%
+        let pct = 30;
+        if (s.collected > 0) pct = 60;
+        if (s.analyzed > 0) pct = 90;
+        progressBar.style.width = pct + '%';
+      } else {
+        // 完成
+        progressBar.style.width = '100%';
+        if (s.error) {
+          statusBadge.textContent = '出错';
+          statusBadge.className = 'badge badge-red';
+          progressBar.style.background = '#ef4444';
+        } else {
+          statusBadge.textContent = '已完成';
+          statusBadge.className = 'badge badge-green';
+          progressBar.style.background = '#22c55e';
+        }
+        clearInterval(pollTimer);
+        pollTimer = null;
+        // 恢复按钮
+        const btn = document.getElementById('collectAllBtn');
+        btn.disabled = false;
+        btn.textContent = '⚡ 立即采集全部';
+        // 3秒后刷新页面以显示新数据
+        setTimeout(() => location.reload(), 3000);
+      }
+    });
+}
+
+// 页面加载时检查是否有正在运行的任务
+document.addEventListener('DOMContentLoaded', () => {
+  fetch('/sources/collect-status')
+    .then(r => r.json())
+    .then(s => {
+      if (s.running) {
+        showStatusPanel();
+        startPolling();
+        document.getElementById('collectAllBtn').disabled = true;
+        document.getElementById('collectAllBtn').textContent = '⏳ 采集进行中...';
+      }
+    });
+});
+</script>
+{% endblock %}

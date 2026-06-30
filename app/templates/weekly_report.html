@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}周报与绩效 - AI技术情报系统{% endblock %}
+{% block content %}
+<h2 style="margin-bottom:1rem">周报与绩效素材</h2>
+
+<div class="tabs">
+  <a href="#" class="active" @click.prevent="tab='weekly'">周报</a>
+  <a href="#" @click.prevent="tab='achievements'">绩效素材</a>
+</div>
+
+<div x-data="{ tab: 'weekly' }">
+  <!-- 周报 -->
+  <div x-show="tab==='weekly'">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>周报列表</h3>
+        <button class="btn btn-primary btn-sm" onclick="generateWeekly()">生成本周周报</button>
+      </div>
+    </div>
+
+    {% for report in reports %}
+    <div class="card">
+      <h3>{{ report.start_date.strftime('%Y-%m-%d') }} ~ {{ report.end_date.strftime('%Y-%m-%d') }}</h3>
+      <p style="font-size:0.8rem;color:var(--gray-600)">生成于 {{ report.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+      {% if report.content %}
+      <div style="margin-top:0.75rem;font-size:0.9rem;white-space:pre-wrap">{{ report.content[:500] }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    {% if not reports %}
+    <div class="card" style="text-align:center;padding:2rem">
+      <p style="color:var(--gray-600)">暂无周报</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- 绩效素材 -->
+  <div x-show="tab==='achievements'">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>绩效素材时间线</h3>
+        <button class="btn btn-sm" onclick="generatePerformance()">生成汇报摘要</button>
+      </div>
+    </div>
+
+    <div class="timeline">
+      {% for a in achievements %}
+      <div class="timeline-item">
+        <div class="card">
+          <h3>{{ a.title }}</h3>
+          <p style="font-size:0.8rem;color:var(--gray-600)">{{ a.created_at.strftime('%Y-%m-%d') }}</p>
+          {% if a.description %}
+          <p style="font-size:0.9rem;margin-top:0.5rem;white-space:pre-wrap">{{ a.description[:300] }}</p>
+          {% endif %}
+          {% if a.business_impact %}
+          <p style="font-size:0.85rem;margin-top:0.25rem;color:var(--success)">
+            <strong>业务影响：</strong>{{ a.business_impact }}
+          </p>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if not achievements %}
+    <div class="card" style="text-align:center;padding:2rem">
+      <p style="color:var(--gray-600)">暂无绩效素材。当你验证了技术方案的准确性后会自动生成。</p>
+    </div>
+    {% endif %}
+
+    <div id="performanceResult" style="margin-top:1rem"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function generateWeekly() {
+  fetch('/weekly/generate', {method:'POST'})
+    .then(r=>r.json()).then(d=>{alert(d.ok?'周报已生成':'生成失败');location.reload()});
+}
+function generatePerformance() {
+  fetch('/career/performance-summary', {method:'POST'})
+    .then(r=>r.json()).then(d => {
+      document.getElementById('performanceResult').innerHTML =
+        `<div class="card"><h3>绩效汇报摘要</h3><div style="white-space:pre-wrap;margin-top:0.5rem">${d.summary || d.markdown || '生成失败'}</div></div>`;
+    });
+}
+</script>
+{% endblock %}

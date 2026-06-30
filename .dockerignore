@@ -1,0 +1,14 @@
+__pycache__
+*.pyc
+*.pyo
+.env
+data/*.db
+data/backups/*
+data/exports/*
+.git
+.gitignore
+*.md
+browser_extension/
+docker/
+.vscode/
+.idea/

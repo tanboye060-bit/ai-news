@@ -1,0 +1,221 @@
+# ============================================
+# 业务痛点-关键词映射配置
+# 每个痛点定义：ID、名称、类别、搜索关键词、排除词（降噪）
+# ============================================
+
+pain_points:
+  # ======================== RAG与检索优化 ========================
+  - id: RAG_RECALL_LOW
+    name: RAG召回率低
+    category: RAG与检索优化
+    keywords:
+      - Hybrid Search
+      - Reciprocal Rank Fusion
+      - Query Rewriting
+      - ColBERT
+      - BGE-M3
+      - Dense Retrieval
+      - Sparse-Dense Hybrid
+      - Reranking
+      - Cross-encoder reranker
+      - 检索增强生成
+    exclude_keywords:
+      - 纯理论论文
+      - 非中文场景优化
+
+  - id: RAG_CONTEXT_WINDOW
+    name: 上下文窗口限制
+    category: RAG与检索优化
+    keywords:
+      - Long Context
+      - Context Compression
+      - Lost in the Middle
+      - Sliding Window
+      - Map-Reduce
+      - 128K context
+      - 1M context
+    exclude_keywords: []
+
+  - id: RAG_HALLUCINATION
+    name: RAG幻觉问题
+    category: RAG与检索优化
+    keywords:
+      - Faithful Generation
+      - Citation Generation
+      - Hallucination Detection
+      - Grounded Generation
+      - Retrieval Augmented Verification
+    exclude_keywords: []
+
+  # ======================== 模型推理优化 ========================
+  - id: INFERENCE_COST_HIGH
+    name: 推理成本高
+    category: 模型推理优化
+    keywords:
+      - Speculative Decoding
+      - KV Cache Compression
+      - GGUF Quantization
+      - vLLM PagedAttention
+      - GPTQ
+      - AWQ
+      - Flash Attention
+      - TensorRT-LLM
+      - 模型蒸馏
+      - Model Pruning
+    exclude_keywords:
+      - 训练优化
+      - 硬件评测
+
+  - id: INFERENCE_LATENCY
+    name: 推理延迟大
+    category: 模型推理优化
+    keywords:
+      - Streaming Output
+      - First Token Latency
+      - Batch Inference
+      - Continuous Batching
+      - Prefix Caching
+      - Chunked Prefill
+    exclude_keywords: []
+
+  # ======================== AI Agent ========================
+  - id: AGENT_MEMORY
+    name: Agent记忆/状态管理
+    category: AI Agent
+    keywords:
+      - Memory Bank
+      - Reflection Mechanism
+      - State Machine LLM
+      - Long-term Memory
+      - Episodic Memory
+      - Agent Memory Architecture
+      - Conversational Memory
+    exclude_keywords:
+      - 游戏NPC
+      - 创意写作
+
+  - id: AGENT_TOOL_USE
+    name: Agent工具调用
+    category: AI Agent
+    keywords:
+      - Function Calling
+      - Tool Use
+      - MCP Protocol
+      - Tool Selection
+      - Multi-tool Agent
+      - Code Interpreter
+    exclude_keywords: []
+
+  - id: AGENT_PLANNING
+    name: Agent多步规划
+    category: AI Agent
+    keywords:
+      - Chain of Thought
+      - Tree of Thought
+      - ReAct
+      - Plan-and-Solve
+      - Self-Reflection
+      - Multi-agent Collaboration
+      - CrewAI
+      - AutoGen
+    exclude_keywords: []
+
+  # ======================== 大模型训练与微调 ========================
+  - id: FINETUNE_EFFICIENCY
+    name: 微调效率与成本
+    category: 大模型训练与微调
+    keywords:
+      - LoRA
+      - QLoRA
+      - DoRA
+      - 数据质量
+      - Data Curation
+      - Alignment
+      - DPO
+      - ORPO
+      - RLHF
+    exclude_keywords: []
+
+  - id: EVAL_QUALITY
+    name: 模型评估困难
+    category: 大模型训练与微调
+    keywords:
+      - LLM Evaluation
+      - Benchmark Design
+      - Human Eval
+      - LLM-as-Judge
+      - 评估框架
+      - RAGAS
+      - OpenCompass
+    exclude_keywords: []
+
+  # ======================== 多模态 ========================
+  - id: MULTIMODAL_VLM
+    name: 视觉语言模型
+    category: 多模态
+    keywords:
+      - Vision Language Model
+      - VLM
+      - Image Understanding
+      - Visual Question Answering
+      - OCR LLM
+      - 图文理解
+    exclude_keywords: []
+
+  - id: MULTIMODAL_SPEECH
+    name: 语音识别与合成
+    category: 多模态
+    keywords:
+      - Speech-to-Text
+      - Text-to-Speech
+      - Whisper
+      - Voice Clone
+      - Audio LLM
+    exclude_keywords: []
+
+  # ======================== 安全与合规 ========================
+  - id: SAFETY_HALLUCINATION
+    name: 幻觉检测
+    category: 安全与合规
+    keywords:
+      - Hallucination Detection
+      - Factual Consistency
+      - Self-verification
+      - Confidence Calibration
+    exclude_keywords: []
+
+  - id: SAFETY_CONTENT
+    name: 内容审核与数据安全
+    category: 安全与合规
+    keywords:
+      - Content Moderation
+      - Data Privacy
+      - Guardrails
+      - NeMo Guardrails
+      - 合规审核
+      - 数据安全
+    exclude_keywords: []
+
+  # ======================== 工程化 ========================
+  - id: ENGINEERING_OBSERVABILITY
+    name: 可观测性与监控
+    category: 工程化
+    keywords:
+      - LLM Observability
+      - Tracing
+      - LangFuse
+      - Phoenix
+      - Prompt Monitoring
+      - 链路追踪
+    exclude_keywords: []
+
+  - id: ENGINEERING_AB_TEST
+    name: 评估与A/B测试
+    category: 工程化
+    keywords:
+      - Prompt Engineering
+      - A/B Testing LLM
+      - Online Evaluation
+      - 效果评估
+      - 离线评估
+    exclude_keywords: []

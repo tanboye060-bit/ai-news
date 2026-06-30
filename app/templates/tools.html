@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}工具推荐 - AI技术情报系统{% endblock %}
+{% block content %}
+<h2 style="margin-bottom:1rem">MCP / Tools 推荐</h2>
+
+<!-- 分类筛选 -->
+<div class="tabs">
+  <a href="/tools" class="{% if not tool_type %}active{% endif %}">全部</a>
+  <a href="/tools?tool_type=MCP" class="{% if tool_type == 'MCP' %}active{% endif %}">MCP Server</a>
+  <a href="/tools?tool_type=CLI" class="{% if tool_type == 'CLI' %}active{% endif %}">CLI工具</a>
+  <a href="/tools?tool_type=Library" class="{% if tool_type == 'Library' %}active{% endif %}">库</a>
+  <a href="/tools?tool_type=Plugin" class="{% if tool_type == 'Plugin' %}active{% endif %}">插件</a>
+</div>
+
+<!-- 个性化推荐 -->
+<div class="card" style="border-left:3px solid var(--success);margin-bottom:1rem">
+  <h3>个性化推荐</h3>
+  <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:0.5rem">基于你的技能画像和关注痛点推荐</p>
+  <button class="btn btn-sm btn-primary" onclick="loadRecommend()">获取推荐</button>
+  <div id="recommendResult" style="margin-top:0.5rem"></div>
+</div>
+
+<!-- 发现新工具 -->
+<div style="margin-bottom:1rem">
+  <button class="btn btn-sm" onclick="discoverTools()">发现新工具</button>
+</div>
+
+<!-- 工具列表 -->
+{% for tool in tools %}
+<div class="card tool-card">
+  <div style="display:flex;justify-content:space-between;align-items:start">
+    <div>
+      <h3>
+        {{ tool.name }}
+        <span class="badge badge-{{ 'purple' if tool.tool_type == 'MCP' else 'blue' if tool.tool_type == 'Library' else 'yellow' if tool.tool_type == 'CLI' else 'gray' }}">
+          {{ tool.tool_type }}
+        </span>
+        {% if tool.star_count > 0 %}
+        <span class="badge badge-gray">{{ tool.star_count }} stars</span>
+        {% endif %}
+      </h3>
+      <p style="font-size:0.9rem;margin-top:0.25rem">{{ tool.description or '' }}</p>
+      {% if tool.pain_point_tags %}
+      <div style="margin-top:0.5rem">{{ tool.pain_point_tags }}</div>
+      {% endif %}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      {% if tool.github_url %}
+      <a href="{{ tool.github_url }}" target="_blank" class="btn btn-sm">GitHub</a>
+      {% endif %}
+      {% if tool.doc_url %}
+      <a href="{{ tool.doc_url }}" target="_blank" class="btn btn-sm">文档</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% if not tools %}
+<div class="card" style="text-align:center;padding:2rem">
+  <p style="color:var(--gray-600)">暂无工具数据。系统启动时会从注册表加载推荐工具。</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadRecommend() {
+  fetch('/tools/recommend').then(r=>r.json()).then(items => {
+    const html = items.map(t =>
+      `<div style="padding:4px 0"><strong>${t.name}</strong> (${t.tool_type}) - ${t.description || ''}</div>`
+    ).join('');
+    document.getElementById('recommendResult').innerHTML = html || '<p>暂无推荐</p>';
+  });
+}
+
+function discoverTools() {
+  fetch('/tools/discover', {method:'POST'})
+    .then(r=>r.json()).then(d=>{alert(`发现 ${d.new_count} 个新工具`);location.reload()});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}模型对比 - AI技术情报系统{% endblock %}
+{% block content %}
+<div x-data="modelCompare()" x-init="init()">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <h2 style="margin:0">AI模型综合排名与对比</h2>
+    <div style="display:flex;gap:0.5rem;align-items:center">
+      <span x-show="lastUpdated" style="font-size:0.8rem;color:var(--gray-500)" x-text="'更新于: ' + lastUpdated"></span>
+      <button class="btn btn-primary btn-sm" @click="refreshModels()" :disabled="refreshing">
+        <span x-text="refreshing ? '联网拉取中...' : '🔄 联网刷新'"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 刷新结果提示 -->
+  <div x-show="refreshResult" x-transition class="card" :class="refreshResultType==='verified' ? 'card-verified' : 'card-warn'" style="margin-bottom:1rem">
+    <p x-text="refreshResult" style="margin:0;font-size:0.9rem"></p>
+  </div>
+
+  <!-- 综合排名表 -->
+  <div class="card">
+    <h3>主流AI模型综合排名</h3>
+    <p style="font-size:0.85rem;color:var(--gray-600);margin-bottom:1rem">
+      基于7个维度（推理速度/代码能力/数学推理/多语言/长上下文/指令遵循/安全对齐）的综合评分。勾选2-4个模型可查看雷达图对比。
+    </p>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:0.85rem">
+        <thead>
+          <tr style="background:var(--gray-50);border-bottom:2px solid var(--gray-200)">
+            <th style="padding:8px;text-align:center;width:40px">选</th>
+            <th style="padding:8px;text-align:center;width:50px">排名</th>
+            <th style="padding:8px;text-align:left">模型</th>
+            <th style="padding:8px;text-align:left">厂商</th>
+            <th style="padding:8px;text-align:center">推理</th>
+            <th style="padding:8px;text-align:center">代码</th>
+            <th style="padding:8px;text-align:center">数学</th>
+            <th style="padding:8px;text-align:center">多语言</th>
+            <th style="padding:8px;text-align:center">长上下文</th>
+            <th style="padding:8px;text-align:center">指令</th>
+            <th style="padding:8px;text-align:center">安全</th>
+            <th style="padding:8px;text-align:center;font-weight:700">总分</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="m in ranking" :key="m.id">
+            <tr style="border-bottom:1px solid var(--gray-100)">
+              <td style="padding:8px;text-align:center">
+                <input type="checkbox" :checked="selected.includes(m.id)" @change="toggleSelect(m.id)">
+              </td>
+              <td style="padding:8px;text-align:center;font-weight:700;color:var(--primary)" x-text="m.rank"></td>
+              <td style="padding:8px">
+                <strong x-text="m.name"></strong>
+                <span x-show="m.is_new" class="badge badge-green" style="margin-left:4px">NEW</span>
+                <span x-show="!m.verified_by_web" class="badge" style="margin-left:4px;background:#fef3c7;color:#d97706;font-size:0.7rem" title="数据来自LLM知识，非联网验证，可能过时">⚠ 未验证</span>
+                <span x-show="m.verified_by_web" class="badge" style="margin-left:4px;background:#dcfce7;color:#16a34a;font-size:0.7rem" title="经cn.bing.com联网验证">✓ 已验证</span>
+                <br x-show="m.parameter_size"><span style="font-size:0.75rem;color:var(--gray-500)" x-text="m.parameter_size"></span>
+              </td>
+              <td style="padding:8px"><span class="badge badge-gray" x-text="m.vendor"></span></td>
+              <template x-for="(score, si) in m.scores" :key="si">
+                <td style="padding:8px;text-align:center">
+                  <span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:4px;font-size:0.8rem;font-weight:600"
+                    :style="score >= 9 ? 'background:#dcfce7;color:#16a34a' : score >= 7 ? 'background:#dbeafe;color:#2563eb' : score >= 5 ? 'background:#fef3c7;color:#d97706' : 'background:#fee2e2;color:#dc2626'"
+                    x-text="score">
+                  </span>
+                </td>
+              </template>
+              <td style="padding:8px;text-align:center;font-weight:700;font-size:1rem;color:var(--primary)" x-text="m.total"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <p x-show="ranking.length === 0" style="text-align:center;color:var(--gray-600);padding:2rem">暂无模型数据</p>
+  </div>
+
+  <!-- 雷达图对比 -->
+  <div class="card" x-show="selected.length >= 2">
+    <h3 x-text="'雷达图对比 (' + selected.length + ' 个模型)'"></h3>
+    <canvas id="radarChart" height="300" style="max-width:600px;margin:1rem auto;display:block"></canvas>
+  </div>
+
+  <!-- 维度说明 -->
+  <div class="card">
+    <h3>评分维度说明</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.5rem;font-size:0.85rem">
+      <div><strong>推理速度</strong>：响应延迟、tokens/s</div>
+      <div><strong>代码能力</strong>：HumanEval、代码生成质量</div>
+      <div><strong>数学推理</strong>：GSM8K、MATH、竞赛数学</div>
+      <div><strong>多语言</strong>：跨语言理解与生成</div>
+      <div><strong>长上下文</strong>：128K+上下文处理能力</div>
+      <div><strong>指令遵循</strong>：IF-Eval、格式遵从</div>
+      <div><strong>安全对齐</strong>：安全性、拒绝有害请求</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function modelCompare() {
+  return {
+    selected: [],
+    radarChart: null,
+    ranking: {{ ranking | tojson }},
+    refreshing: false,
+    refreshResult: '',
+    refreshResultType: '',
+    lastUpdated: new Date().toLocaleTimeString(),
+
+    init() {},
+
+    toggleSelect(id) {
+      if (this.selected.includes(id)) {
+        this.selected = this.selected.filter(v => v !== id);
+      } else if (this.selected.length < 4) {
+        this.selected.push(id);
+      } else {
+        alert('最多选择4个模型进行对比');
+        return;
+      }
+      this.$nextTick(() => this.updateRadar());
+    },
+
+    async refreshModels() {
+      this.refreshing = true;
+      this.refreshResult = '';
+      try {
+        const res = await fetch('/models/refresh', {method: 'POST'});
+        const data = await res.json();
+        if (data.ok) {
+          this.ranking = data.ranking || [];
+          this.refreshResultType = data.web_verified ? 'verified' : 'warn';
+          const verifiedLabel = data.web_verified ? '✅ cn.bing.com联网验证' : '⚠️ 无网络连接，使用LLM知识（数据可能过时）';
+          this.refreshResult = verifiedLabel + '：新增 ' + (data.added || 0) + ' 个模型，更新 ' + (data.updated || 0) + ' 个模型评分';
+          this.lastUpdated = new Date().toLocaleString();
+          this.$nextTick(() => this.updateRadar());
+        } else {
+          this.refreshResultType = 'warn';
+          this.refreshResult = '❌ 刷新失败: ' + (data.error || '未知错误');
+        }
+      } catch(e) {
+        this.refreshResultType = 'warn';
+        this.refreshResult = '❌ 联网刷新失败: ' + e.message;
+      }
+      this.refreshing = false;
+      setTimeout(() => { this.refreshResult = ''; }, 10000);
+    },
+
+    updateRadar() {
+      if (this.selected.length < 2) {
+        if (this.radarChart) { this.radarChart.destroy(); this.radarChart = null; }
+        return;
+      }
+      const datasets = [];
+      const colors = ['#3b82f6','#ef4444','#10b981','#f59e0b'];
+      this.selected.forEach((id, i) => {
+        const m = this.ranking.find(x => x.id === id);
+        if (m && m.scores) {
+          datasets.push({
+            label: m.name,
+            data: m.scores,
+            borderColor: colors[i],
+            backgroundColor: colors[i] + '20',
+            pointBackgroundColor: colors[i],
+            borderWidth: 2,
+          });
+        }
+      });
+      if (this.radarChart) this.radarChart.destroy();
+      const ctx = document.getElementById('radarChart').getContext('2d');
+      this.radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels: ['推理速度','代码能力','数学推理','多语言','长上下文','指令遵循','安全对齐'],
+          datasets: datasets
+        },
+        options: {
+          responsive: true,
+          scales: { r: { min: 0, max: 10, ticks: { stepSize: 2, font: { size: 10 } }, pointLabels: { font: { size: 12 } } } },
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }
+  };
+}
+</script>
+<style>
+  .card-verified { background:#f0fdf4;border-left:4px solid #22c55e; }
+  .card-warn { background:#fef3c7;border-left:4px solid #d97706; }
+</style>
+{% endblock %}

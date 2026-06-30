@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}仪表盘 - AI技术情报系统{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+  <h2>仪表盘</h2>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn btn-primary" id="dashCollectBtn" onclick="dashCollect()">
+      ⚡ 立即采集
+    </button>
+    <a href="/sources" class="btn" style="text-decoration:none">信源管理 →</a>
+  </div>
+</div>
+
+<!-- 采集状态提示 -->
+<div id="dashStatus" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:0.9rem">
+  <span id="dashStatusText">采集中...</span>
+  <a href="/sources" style="float:right;color:#3b82f6">查看详情 →</a>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="value">{{ stats.total_articles }}</div>
+    <div class="label">文章总数</div>
+  </div>
+  <div class="stat-card">
+    <div class="value">{{ stats.analyzed_count }}</div>
+    <div class="label">已分析</div>
+  </div>
+  <div class="stat-card">
+    <div class="value">{{ stats.today_count }}</div>
+    <div class="label">今日采集</div>
+  </div>
+  <div class="stat-card">
+    <div class="value">{{ stats.total_sources }}</div>
+    <div class="label">信源数量</div>
+  </div>
+</div>
+
+<!-- LLM用量统计 -->
+<div class="card">
+  <h3>LLM 用量统计</h3>
+  <div class="stats-grid" style="margin-top:0.75rem">
+    <div class="stat-card">
+      <div class="value">{{ llm_stats.total_calls }}</div>
+      <div class="label">本月调用次数</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">{{ llm_stats.total_tokens }}</div>
+      <div class="label">Token消耗</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">{{ "%.2f"|format(llm_stats.total_cost) }}</div>
+      <div class="label">本月费用（元）</div>
+    </div>
+  </div>
+</div>
+
+<!-- 痛点分布 -->
+<div class="card">
+  <h3>痛点领域分布</h3>
+  <canvas id="painPointChart" height="100"></canvas>
+</div>
+
+<!-- 成熟度分布 -->
+<div class="card">
+  <h3>成熟度分布</h3>
+  <canvas id="maturityChart" height="100"></canvas>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function dashCollect() {
+  const btn = document.getElementById('dashCollectBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 启动中...';
+
+  fetch('/sources/collect-now', {method: 'POST'})
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        document.getElementById('dashStatus').style.display = 'block';
+        document.getElementById('dashStatusText').textContent = '采集任务已启动，正在后台执行...';
+        startDashPoll();
+      } else {
+        alert(data.message || '启动失败');
+        btn.disabled = false;
+        btn.textContent = '⚡ 立即采集';
+      }
+    })
+    .catch(err => {
+      alert('请求失败: ' + err);
+      btn.disabled = false;
+      btn.textContent = '⚡ 立即采集';
+    });
+}
+
+let dashPollTimer = null;
+function startDashPoll() {
+  if (dashPollTimer) clearInterval(dashPollTimer);
+  dashPollTimer = setInterval(() => {
+    fetch('/sources/collect-status').then(r => r.json()).then(s => {
+      const el = document.getElementById('dashStatusText');
+      el.textContent = s.progress || '处理中...';
+      if (!s.running) {
+        clearInterval(dashPollTimer);
+        dashPollTimer = null;
+        const btn = document.getElementById('dashCollectBtn');
+        btn.disabled = false;
+        btn.textContent = '⚡ 立即采集';
+        if (!s.error) {
+          setTimeout(() => location.reload(), 2000);
+        }
+      }
+    });
+  }, 3000);
+}
+
+// 页面加载时检查状态
+fetch('/sources/collect-status').then(r => r.json()).then(s => {
+  if (s.running) {
+    document.getElementById('dashStatus').style.display = 'block';
+    document.getElementById('dashStatusText').textContent = s.progress || '采集中...';
+    document.getElementById('dashCollectBtn').disabled = true;
+    document.getElementById('dashCollectBtn').textContent = '⏳ 采集中...';
+    startDashPoll();
+  }
+});
+
+// 痛点分布图
+const ppCtx = document.getElementById('painPointChart').getContext('2d');
+new Chart(ppCtx, {
+  type: 'bar',
+  data: {
+    labels: {{ pain_point_labels|tojson }},
+    datasets: [{ label: '文章数', data: {{ pain_point_values|tojson }}, backgroundColor: '#3b82f6' }]
+  },
+  options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+// 成熟度分布图
+const matCtx = document.getElementById('maturityChart').getContext('2d');
+new Chart(matCtx, {
+  type: 'pie',
+  data: {
+    labels: {{ maturity_labels|tojson }},
+    datasets: [{ data: {{ maturity_values|tojson }}, backgroundColor: ['#818cf8','#fbbf24','#34d399','#60a5fa'] }]
+  },
+  options: { responsive: true }
+});
+</script>
+{% endblock %}

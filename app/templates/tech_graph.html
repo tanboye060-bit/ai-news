@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}技术图谱 - AI技术情报系统{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9/dist/vis-network.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<h2 style="margin-bottom:1rem">技术关联图谱</h2>
+<div class="card">
+  <div style="display:flex;gap:0.5rem;margin-bottom:1rem">
+    <input type="text" id="centerTech" placeholder="输入中心技术（如 RAG）">
+    <button class="btn btn-primary btn-sm" onclick="loadGraph()">加载图谱</button>
+    <button class="btn btn-sm" onclick="loadFullGraph()">全量图谱</button>
+  </div>
+  <div id="graphContainer" style="height:500px;border:1px solid var(--gray-200);border-radius:var(--radius)"></div>
+</div>
+
+<div class="card">
+  <h3>关联推荐</h3>
+  <div id="suggestions"><p style="color:var(--gray-600)">点击图谱中的节点查看关联技术</p></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let network = null;
+
+function loadGraph() {
+  const tech = document.getElementById('centerTech').value;
+  fetch(`/career/tech-graph?center=${encodeURIComponent(tech)}`)
+    .then(r => r.json()).then(data => renderGraph(data));
+}
+
+function loadFullGraph() {
+  fetch('/career/tech-graph').then(r => r.json()).then(data => renderGraph(data));
+}
+
+function renderGraph(data) {
+  const container = document.getElementById('graphContainer');
+  const nodes = new vis.DataSet(data.nodes.map(n => ({
+    id: n.id, label: n.label, value: n.value, group: n.group
+  })));
+  const edges = new vis.DataSet(data.edges.map(e => ({
+    from: e.from, to: e.to, value: e.value, label: e.label
+  })));
+
+  if (network) network.destroy();
+  network = new vis.Network(container, {nodes, edges}, {
+    physics: { solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -30 } },
+    interaction: { hover: true },
+    groups: {
+      llm: { color: { background: '#818cf8' } },
+      framework: { color: { background: '#3b82f6' } },
+      inference: { color: { background: '#10b981' } },
+      rag: { color: { background: '#f59e0b' } },
+      agent: { color: { background: '#ef4444' } },
+      training: { color: { background: '#ec4899' } },
+      ops: { color: { background: '#6b7280' } },
+    }
+  });
+
+  network.on('click', function(params) {
+    if (params.nodes.length > 0) {
+      const tech = params.nodes[0];
+      fetch(`/career/tech-graph/suggest?tech=${encodeURIComponent(tech)}`)
+        .then(r => r.json()).then(items => {
+          const html = items.map(s =>
+            `<div style="padding:4px 0"><strong>${s.tech}</strong> - ${s.relation_type} (强度: ${s.strength})</div>`
+          ).join('');
+          document.getElementById('suggestions').innerHTML = html || '<p>无关联技术</p>';
+        });
+    }
+  });
+}
+
+loadFullGraph();
+</script>
+{% endblock %}

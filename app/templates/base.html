@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AI技术情报系统{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="navbar">
+    <a href="/articles" class="brand">AI情报</a>
+    <nav>
+      <a href="/articles" class="{% if request.url.path.startswith('/articles') %}active{% endif %}">首页</a>
+      <a href="/dashboard" class="{% if request.url.path.startswith('/dashboard') %}active{% endif %}">仪表盘</a>
+      <a href="/reports" class="{% if request.url.path.startswith('/reports') %}active{% endif %}">周期报告</a>
+      <a href="/models" class="{% if request.url.path.startswith('/models') %}active{% endif %}">模型对比</a>
+      <a href="/career" class="{% if request.url.path.startswith('/career') %}active{% endif %}">能力评估</a>
+      <a href="/tools" class="{% if request.url.path.startswith('/tools') %}active{% endif %}">工具推荐</a>
+      <a href="/weekly" class="{% if request.url.path.startswith('/weekly') %}active{% endif %}">周报</a>
+      <a href="/bookmarks" class="{% if request.url.path.startswith('/bookmarks') %}active{% endif %}">收藏</a>
+      <a href="/sources" class="{% if request.url.path.startswith('/sources') %}active{% endif %}">信源</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

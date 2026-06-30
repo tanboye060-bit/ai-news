@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}文章列表 - AI技术情报系统{% endblock %}
+
+{% block content %}
+<div x-data="articleList()">
+  <h2 style="margin-bottom:1rem">AI技术情报</h2>
+
+  <!-- 搜索栏 -->
+  <form class="search-bar" action="/articles" method="get">
+    <input type="text" name="q" x-model="q" placeholder="搜索文章（标题/摘要/分析内容）...">
+    <select name="pain_point" onchange="this.form.submit()">
+      <option value="">全部痛点</option>
+      {% for pp in pain_points %}
+      <option value="{{ pp }}" {% if pain_point == pp %}selected{% endif %}>{{ pp }}</option>
+      {% endfor %}
+    </select>
+    <select name="maturity" onchange="this.form.submit()">
+      <option value="">全部成熟度</option>
+      <option value="论文" {% if maturity == '论文' %}selected{% endif %}>论文</option>
+      <option value="Demo" {% if maturity == 'Demo' %}selected{% endif %}>Demo</option>
+      <option value="生产可用" {% if maturity == '生产可用' %}selected{% endif %}>生产可用</option>
+      <option value="行业标准" {% if maturity == '行业标准' %}selected{% endif %}>行业标准</option>
+    </select>
+    <button class="btn btn-primary" type="submit">搜索</button>
+  </form>
+
+  <!-- 统计 -->
+  <p style="color:var(--gray-600);font-size:0.85rem;margin-bottom:1rem">
+    共 {{ total }} 篇文章 · 第 {{ page }}/{{ total_pages }} 页
+  </p>
+
+  <!-- 文章列表 -->
+  {% for article in articles %}
+  <div class="card">
+    <h3>
+      <a href="/articles/{{ article.id }}">{{ article.title }}</a>
+    </h3>
+    <div style="display:flex;gap:0.5rem;align-items:center;margin:0.5rem 0;flex-wrap:wrap">
+      <span class="badge badge-blue">{{ article.source }}</span>
+      {% if article.analysis %}
+        {% set pp = article.analysis.matched_pain_points %}
+        {% if pp %}
+          <span class="badge badge-purple">{{ pp[:30] }}</span>
+        {% endif %}
+        {% if article.analysis.maturity_level %}
+          {% set ml = article.analysis.maturity_level %}
+          <span class="badge maturity-{{ 'production' if '生产' in ml else 'demo' if 'Demo' in ml else 'paper' if '论文' in ml else 'standard' }}">
+            {{ ml }}
+          </span>
+        {% endif %}
+        {% if article.analysis.relevance_score > 0.7 %}
+          <span class="badge badge-green">高价值</span>
+        {% endif %}
+      {% endif %}
+      <span style="font-size:0.8rem;color:var(--gray-600)">
+        {{ article.collected_at.strftime('%m-%d %H:%M') if article.collected_at else '' }}
+      </span>
+    </div>
+
+    <!-- 摘要展示优先级: AI总结 > 分析核心方案 > 智能截取摘要 -->
+    {% if article.ai_summary %}
+    <div style="font-size:0.9rem;color:var(--gray-700);padding:8px 12px;background:#f0fdf4;border-radius:6px;border-left:3px solid #22c55e">
+      <strong style="color:#16a34a;font-size:0.8rem">AI精炼摘要：</strong>
+      <p style="margin:4px 0 0">{{ article.ai_summary }}</p>
+    </div>
+    {% elif article.analysis and article.analysis.core_solution %}
+    <p style="font-size:0.9rem;color:var(--gray-700);padding:6px 10px;background:var(--gray-50);border-radius:4px">
+      <strong>核心方案：</strong>{{ article.analysis.core_solution }}
+    </p>
+    {% elif article.translated_summary or article.summary %}
+    <p style="font-size:0.9rem;color:var(--gray-600)" id="summary-{{ article.id }}">
+      {% if article.translated_summary %}
+        {{ article.translated_summary[:200] }}{% if article.translated_summary|length > 200 %}...{% endif %}
+      {% else %}
+        {{ article.summary[:200] }}{% if article.summary|length > 200 %}...{% endif %}
+      {% endif %}
+    </p>
+    {% endif %}
+
+    <!-- 操作栏 -->
+    <div style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:center">
+      <a href="{{ article.url }}" target="_blank" class="source-link">原文链接 ↗</a>
+      {% if not article.ai_summary %}
+      <button class="btn btn-sm" style="font-size:0.8rem;padding:2px 10px"
+              @click="generateSummary({{ article.id }})"
+              :disabled="summarizing === {{ article.id }}">
+        <span x-text="summarizing === {{ article.id }} ? '生成中...' : '🤖 AI总结'"></span>
+      </button>
+      {% endif %}
+      {% if article.analysis and article.analysis.expected_benefit %}
+      <button class="btn btn-sm" style="font-size:0.8rem;padding:2px 10px"
+              @click="toggleDetail({{ article.id }})">
+        详情
+      </button>
+      {% endif %}
+    </div>
+
+    <!-- 可折叠详情 -->
+    <div x-show="details[{{ article.id }}]" x-cloak style="margin-top:0.5rem;padding:8px 12px;background:var(--gray-50);border-radius:6px;font-size:0.85rem">
+      {% if article.analysis %}
+      <p><strong>预期收益：</strong>{{ article.analysis.expected_benefit or 'N/A' }}</p>
+      <p><strong>接入成本：</strong>{{ article.analysis.integration_effort or 'N/A' }}</p>
+      <p><strong>下一步建议：</strong>{{ article.analysis.next_step or 'N/A' }}</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  {% if not articles %}
+  <div class="card" style="text-align:center;padding:3rem">
+    <p style="color:var(--gray-600)">暂无文章。请先配置信源并执行采集。</p>
+  </div>
+  {% endif %}
+
+  <!-- 分页 -->
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}
+      <a href="?page={{ page-1 }}&q={{ q }}&pain_point={{ pain_point }}&maturity={{ maturity }}">上一页</a>
+    {% endif %}
+    {% for p in range(1, total_pages+1) %}
+      {% if p == page %}
+        <span class="active">{{ p }}</span>
+      {% elif p <= 3 or p > total_pages - 3 or (p >= page - 2 and p <= page + 2) %}
+        <a href="?page={{ p }}&q={{ q }}&pain_point={{ pain_point }}&maturity={{ maturity }}">{{ p }}</a>
+      {% elif p == 4 or p == total_pages - 3 %}
+        <span>...</span>
+      {% endif %}
+    {% endfor %}
+    {% if page < total_pages %}
+      <a href="?page={{ page+1 }}&q={{ q }}&pain_point={{ pain_point }}&maturity={{ maturity }}">下一页</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function articleList() {
+  return {
+    q: '{{ q }}',
+    summarizing: null,
+    details: {},
+
+    async generateSummary(articleId) {
+      this.summarizing = articleId;
+      try {
+        const res = await fetch(`/articles/${articleId}/ai-summary`, {method: 'POST'});
+        const data = await res.json();
+        if (data.ai_summary) {
+          // 刷新页面显示新摘要
+          location.reload();
+        } else {
+          alert(data.error || '生成失败');
+        }
+      } catch(e) {
+        alert('生成失败: ' + e);
+      }
+      this.summarizing = null;
+    },
+
+    toggleDetail(articleId) {
+      this.details[articleId] = !this.details[articleId];
+    }
+  };
+}
+</script>
+{% endblock %}
